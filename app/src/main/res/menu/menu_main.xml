@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_account"
+        android:icon="@drawable/ic_person"
+        android:title="@string/action_account"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_scan"
+        android:icon="@drawable/ic_scan"
+        android:title="@string/action_scan"
+        app:showAsAction="never" />
+</menu>

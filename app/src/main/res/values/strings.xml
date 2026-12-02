@@ -1,0 +1,134 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">ECIMS</string>
+
+    <!-- 登录 -->
+    <string name="login_title">ECIMS 库存管理</string>
+    <string name="login_subtitle">电子元件出入库移动端</string>
+    <string name="hint_server">服务器地址</string>
+    <string name="hint_server_helper">例如 192.168.1.10:8000 或 https://ecims.example.com</string>
+    <string name="hint_username">用户名</string>
+    <string name="hint_password">密码</string>
+    <string name="action_login">登录</string>
+    <string name="login_busy">正在登录…</string>
+    <string name="login_security_note">令牌仅保存在本机安全存储；生产环境请使用 HTTPS。</string>
+    <string name="error_server_invalid">服务器地址格式不正确</string>
+    <string name="error_username_required">请输入用户名</string>
+    <string name="error_password_required">请输入密码</string>
+    <string name="session_expired">登录已过期，请重新登录</string>
+    <string name="server_changed_relogin">服务器地址已修改，请重新登录</string>
+
+    <!-- 列表 -->
+    <string name="main_title">元件库存</string>
+    <string name="search_hint">搜索名称 / 型号 / 参数 / 制造商 / 封装 / UID</string>
+    <string name="filter_all">全部</string>
+    <string name="filter_smd">贴片</string>
+    <string name="filter_tht">插件</string>
+    <string name="filter_other">其他</string>
+    <string name="filter_low_stock">低库存</string>
+    <string name="filter_category">品类</string>
+    <string name="category_all">全部品类</string>
+    <string name="category_button_format">品类：%1$s</string>
+    <string name="category_loading">正在加载品类…</string>
+    <string name="empty_title">没有找到元件</string>
+    <string name="empty_hint">换个关键字，或调整筛选条件</string>
+    <string name="empty_error_title">加载失败</string>
+    <string name="action_retry">重试</string>
+    <string name="loading_more">正在加载更多…</string>
+    <string name="cached_hint">网络不可用，显示上次缓存的结果</string>
+    <string name="low_stock_badge">低库存</string>
+    <string name="inactive_badge">已停用</string>
+    <string name="list_stock_format">库存 %1$d %2$s</string>
+    <string name="record_after_format">库存后 %1$d</string>
+
+    <!-- 扫码 -->
+    <string name="action_scan">扫码</string>
+    <string name="scan_prompt">对准元件标签二维码</string>
+    <string name="scan_permission_denied">需要相机权限才能扫码</string>
+    <string name="scan_invalid">无法识别为元件 UID，已作为关键字搜索</string>
+    <string name="scan_lookup_failed">未找到该 UID 对应的元件（%1$s）</string>
+
+    <!-- 元件详情 -->
+    <string name="detail_title">元件详情</string>
+    <string name="action_refresh">刷新</string>
+    <string name="stock_current">当前库存</string>
+    <string name="meta_safety_stock">安全库存</string>
+    <string name="meta_location">存放位置</string>
+    <string name="meta_batch">批次号</string>
+    <string name="meta_supplier">供应商</string>
+    <string name="meta_price">参考单价</string>
+    <string name="section_specs">元件参数</string>
+    <string name="meta_model">型号</string>
+    <string name="meta_package">封装</string>
+    <string name="meta_mount">安装方式</string>
+    <string name="meta_value">参数值</string>
+    <string name="meta_tolerance">精度</string>
+    <string name="meta_voltage">耐压</string>
+    <string name="meta_power">功率</string>
+    <string name="meta_manufacturer">制造商</string>
+    <string name="meta_category">品类</string>
+    <string name="meta_description">描述</string>
+    <string name="meta_uid">UID</string>
+    <string name="meta_created">创建</string>
+    <string name="meta_updated">更新</string>
+    <string name="meta_created_by">创建人</string>
+    <string name="uid_copied">UID 已复制</string>
+    <string name="action_datasheet">数据手册</string>
+    <string name="action_image">图片</string>
+    <string name="link_open_failed">无法打开链接</string>
+    <string name="records_title">库存流水</string>
+    <string name="records_count_format">共 %1$d 条</string>
+    <string name="records_none">暂无库存流水</string>
+    <string name="records_load_more">加载更多</string>
+    <string name="records_detail_title">流水详情</string>
+    <string name="record_field_type">类型</string>
+    <string name="record_field_quantity">数量</string>
+    <string name="record_field_after">变动后库存</string>
+    <string name="record_field_operator">操作员</string>
+    <string name="record_field_time">时间</string>
+    <string name="record_field_remark">备注</string>
+
+    <!-- 出入库 -->
+    <string name="action_in">入库</string>
+    <string name="action_out">出库</string>
+    <string name="action_adjust">盘点</string>
+    <string name="action_return">退料</string>
+    <string name="movement_title_format">登记%1$s</string>
+    <string name="movement_quantity">数量</string>
+    <string name="movement_price">单价</string>
+    <string name="movement_batch">批次号</string>
+    <string name="movement_location">存放位置</string>
+    <string name="movement_remark">备注</string>
+    <string name="movement_hint_positive">入库、出库、退料填正数；盘点可正可负，不能为 0。</string>
+    <string name="movement_hint_adjust">盘点调整可正可负，不能为 0。</string>
+    <string name="movement_quantity_invalid">数量必须是整数</string>
+    <string name="action_submit">提交</string>
+    <string name="movement_submitting">提交中…</string>
+    <string name="movement_success_format">已登记，当前库存 %1$d %2$s</string>
+
+    <!-- 账号与设置 -->
+    <string name="account_title">账号与设置</string>
+    <string name="section_account">账号</string>
+    <string name="role_superuser">超级用户</string>
+    <string name="role_staff">员工</string>
+    <string name="role_user">普通用户</string>
+    <string name="account_last_login">上次登录：%1$s</string>
+    <string name="account_token_expire">令牌有效期至：%1$s</string>
+    <string name="account_token_never">长期有效</string>
+    <string name="section_server">服务器</string>
+    <string name="action_change_server">修改服务器地址</string>
+    <string name="section_cache">本地缓存</string>
+    <string name="cache_info">已缓存品类列表与最近一次查询结果，弱网时可先展示缓存。</string>
+    <string name="action_clear_cache">清除缓存</string>
+    <string name="cache_cleared">缓存已清除</string>
+    <string name="action_logout">退出登录</string>
+    <string name="logout_title">退出登录</string>
+    <string name="logout_message">退出后将吊销本机令牌，需要重新输入密码登录。</string>
+    <string name="logout_done">已退出登录</string>
+    <string name="version_format">ECIMS Android v%1$s</string>
+
+    <string name="action_account">账号</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_ok">确定</string>
+    <string name="unknown">—</string>
+    <string name="error_generic">操作失败，请稍后重试</string>
+</resources>

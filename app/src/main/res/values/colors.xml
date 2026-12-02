@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <!-- 品牌色（浅色模式） -->
+    <color name="brand_primary">#FF1B6EF3</color>
+    <color name="on_brand_primary">#FFFFFFFF</color>
+    <color name="brand_primary_container">#FFD7E3FF</color>
+    <color name="on_brand_primary_container">#FF001B3E</color>
+    <color name="brand_secondary">#FF00897B</color>
+
+    <!-- 库存方向 -->
+    <color name="stock_in">#FF1E8E3E</color>
+    <color name="stock_out">#FFC5221F</color>
+</resources>

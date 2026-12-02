@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    开发期网络配置。
+    ECIMS 默认用 http://局域网IP:8000 联调，因此这里允许明文 HTTP。
+    生产部署请启用 HTTPS，并把 cleartextTrafficPermitted 改为 false
+    （或在代码里强制 https:// 前缀）。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
