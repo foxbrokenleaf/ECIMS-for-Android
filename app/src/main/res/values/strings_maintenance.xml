@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 元件维护 / 品类维护界面专用文案，统一 maint_ 前缀。 -->
+<resources>
+
+    <!-- 元件维护 -->
+    <string name="maint_component_create_title">新增元件</string>
+    <string name="maint_component_edit_title">编辑元件</string>
+    <string name="maint_superuser_only">只有超级用户可以新增元件</string>
+    <string name="maint_superuser_only_category">只有超级用户可以新增品类</string>
+
+    <string name="maint_section_basic">基本信息</string>
+    <string name="maint_section_specs">规格参数</string>
+    <string name="maint_section_stock">库存与价格</string>
+    <string name="maint_section_attachment">附件</string>
+    <string name="maint_form_required_hint">带 * 的为必填项</string>
+
+    <string name="maint_field_uid">UID（留空自动生成）</string>
+    <string name="maint_field_name">名称 *</string>
+    <string name="maint_field_model">型号/料号 *</string>
+    <string name="maint_field_manufacturer">制造商</string>
+    <string name="maint_field_description">描述</string>
+    <string name="maint_field_package">封装</string>
+    <string name="maint_field_mount">安装方式 *</string>
+    <string name="maint_field_value">参数值</string>
+    <string name="maint_field_tolerance">精度</string>
+    <string name="maint_field_voltage">耐压</string>
+    <string name="maint_field_power">功率</string>
+    <string name="maint_field_extra_specs">扩展参数（JSON 对象）</string>
+    <string name="maint_extra_specs_helper">例如 {\"温度系数\":\"±100ppm\"}；留空表示无扩展参数</string>
+    <string name="maint_field_safety_stock">安全库存</string>
+    <string name="maint_field_unit">单位</string>
+    <string name="maint_field_location">存放位置</string>
+    <string name="maint_field_batch">批次号</string>
+    <string name="maint_field_price">参考单价</string>
+    <string name="maint_price_helper">非负，最多 4 位小数</string>
+    <string name="maint_field_supplier">供应商</string>
+    <string name="maint_field_initial_stock">初始入库数量</string>
+    <string name="maint_initial_stock_helper">大于 0 时同时生成一条入库流水</string>
+    <string name="maint_field_active">启用（可参与出入库）</string>
+
+    <string name="maint_mount_smd">SMD</string>
+    <string name="maint_mount_tht">THT</string>
+    <string name="maint_mount_other">OTHER</string>
+
+    <string name="maint_category_unselected">品类：未选择</string>
+    <string name="maint_category_selected">品类：%1$s</string>
+    <string name="maint_category_picker_title">选择品类</string>
+    <string name="maint_category_empty_hint">暂无可用品类，请先在「品类维护」中新增</string>
+
+    <string name="maint_attachment_datasheet">数据手册</string>
+    <string name="maint_attachment_image">图片</string>
+    <string name="maint_pick_file">选择文件</string>
+    <string name="maint_clear_file">清除</string>
+    <string name="maint_attachment_none">未选择文件</string>
+    <string name="maint_attachment_existing">已有附件（重新选择可替换）</string>
+    <string name="maint_attachment_existing_named">已有附件：%1$s（重新选择可替换）</string>
+    <string name="maint_attachment_too_large">附件不能超过 5MB，请重新选择</string>
+    <string name="maint_attachment_read_failed">无法读取所选文件</string>
+    <string name="maint_attachment_empty">所选文件为空</string>
+    <string name="maint_attachment_selected">已选择 %1$s</string>
+    <string name="maint_attachment_hint">单个附件不超过 5MB；重新选择会替换原附件。</string>
+
+    <string name="maint_extra_specs_invalid">扩展参数必须是 JSON 对象，例如 {\"温度系数\":\"±100ppm\"}</string>
+    <string name="maint_integer_invalid">%1$s 必须是整数</string>
+    <string name="maint_required_field">请填写%1$s</string>
+    <string name="maint_save">保存</string>
+    <string name="maint_saving">保存中…</string>
+    <string name="maint_disabling">停用中…</string>
+    <string name="maint_save_create_success">元件已创建</string>
+    <string name="maint_save_edit_success">元件已更新</string>
+    <string name="maint_default_unit">个</string>
+
+    <!-- 品类维护 -->
+    <string name="maint_category_manage_title">品类维护</string>
+    <string name="maint_action_add_category">新增</string>
+    <string name="maint_empty_title">暂无品类</string>
+    <string name="maint_empty_hint">还没有可维护的品类，可点击右上角新增</string>
+    <string name="maint_category_code_format">编码：%1$s</string>
+    <string name="maint_status_active">启用</string>
+    <string name="maint_status_inactive">已停用</string>
+
+    <string name="maint_category_create_title">新增品类</string>
+    <string name="maint_category_edit_title">编辑品类</string>
+    <string name="maint_field_code">编码</string>
+    <string name="maint_category_code_helper">可留空；空编码全局只能有一个品类</string>
+    <string name="maint_category_parent_none">无（顶层）</string>
+    <string name="maint_category_parent_selected">上级品类：%1$s</string>
+    <string name="maint_category_parent_id_format">上级品类：ID %1$d</string>
+    <string name="maint_category_parent_title">选择上级品类</string>
+    <string name="maint_category_description_helper">品类接口不返回原描述，留空保存将清除描述</string>
+    <string name="maint_action_disable">停用</string>
+    <string name="maint_category_disable_title">停用品类</string>
+    <string name="maint_category_disable_message">停用「%1$s」后该品类将不再出现在列表中，历史数据保留。</string>
+    <string name="maint_category_saved">品类已保存</string>
+    <string name="maint_category_disabled">品类已停用</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="status_success_container">#FFD7F2DF</color>
+    <color name="status_failed_container">#FFF9DEDC</color>
+</resources>

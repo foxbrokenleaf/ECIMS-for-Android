@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 导出的 Excel 文件放在应用私有目录，通过 FileProvider 交给 WPS/Excel 打开 -->
+<paths>
+    <external-files-path
+        name="exports"
+        path="exports/" />
+    <cache-path
+        name="cache"
+        path="." />
+</paths>

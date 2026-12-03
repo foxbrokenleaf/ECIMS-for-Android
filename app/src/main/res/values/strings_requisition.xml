@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- 申请类型 -->
+    <string name="req_kind_inbound">入库申请</string>
+    <string name="req_kind_outbound">使用申请</string>
+    <string name="req_kind_damage">报损申请</string>
+
+    <!-- 申请状态 -->
+    <string name="req_status_all">全部</string>
+    <string name="req_status_pending">待审批</string>
+    <string name="req_status_approved">已通过</string>
+    <string name="req_status_rejected">已驳回</string>
+    <string name="req_status_canceled">已取消</string>
+
+    <!-- 列表 -->
+    <string name="req_list_title_format">申请单 · %1$s</string>
+    <string name="req_create_title_format">新建%1$s</string>
+    <string name="req_empty_title">暂无申请单</string>
+    <string name="req_empty_hint">提交申请后会显示在这里</string>
+    <string name="req_load_more">加载更多</string>
+    <string name="req_loading_more">正在加载更多…</string>
+    <string name="req_item_meta_format">数量 %1$d · 申请人 %2$s</string>
+    <string name="req_item_time_format">创建 %1$s</string>
+    <string name="req_action_create">新建申请</string>
+
+    <!-- 详情 -->
+    <string name="req_detail_title">申请详情</string>
+    <string name="req_section_info">申请信息</string>
+    <string name="req_field_number">编号</string>
+    <string name="req_field_kind">类型</string>
+    <string name="req_field_status">状态</string>
+    <string name="req_field_applicant">申请人</string>
+    <string name="req_field_component">元件</string>
+    <string name="req_field_quantity">数量</string>
+    <string name="req_field_reason">理由</string>
+    <string name="req_field_purpose">用途</string>
+    <string name="req_field_related_outbound">关联使用申请</string>
+    <string name="req_field_reviewer">审批人</string>
+    <string name="req_field_review_note">审批备注</string>
+    <string name="req_field_created">创建时间</string>
+    <string name="req_field_reviewed">审批时间</string>
+    <string name="req_action_cancel_apply">取消申请</string>
+    <string name="req_cancel_title">取消申请</string>
+    <string name="req_cancel_message">取消后不可恢复，确定取消这条待审批申请吗？</string>
+    <string name="req_cancel_success">申请已取消</string>
+    <string name="req_action_approve">通过</string>
+    <string name="req_action_reject">驳回</string>
+    <string name="req_review_approve_title">通过申请</string>
+    <string name="req_review_reject_title">驳回申请</string>
+    <string name="req_review_note_hint">审批备注（可空）</string>
+    <string name="req_review_approve_confirm">确认通过</string>
+    <string name="req_review_reject_confirm">确认驳回</string>
+    <string name="req_review_success">审批完成</string>
+
+    <!-- 新建申请 -->
+    <string name="req_component_optional">库内元件（可选）</string>
+    <string name="req_component_required">库内元件（必填）</string>
+    <string name="req_action_pick">选择</string>
+    <string name="req_action_clear">清除</string>
+    <string name="req_custom_name_hint">自定义元件名称</string>
+    <string name="req_custom_model_hint">自定义型号（可选）</string>
+    <string name="req_quantity_hint">数量</string>
+    <string name="req_reason_hint">理由</string>
+    <string name="req_purpose_hint">用途</string>
+    <string name="req_related_outbound_hint">已通过的使用申请</string>
+    <string name="req_action_pick_outbound">选择</string>
+    <string name="req_form_hint_inbound">库内元件与自定义名称二选一；库中没有的元件可填写自定义名称。</string>
+    <string name="req_form_hint_outbound">选择库内元件，填写领用数量与用途。</string>
+    <string name="req_form_hint_damage">报损数量取自所选使用申请，审批通过后扣减库存。</string>
+    <string name="req_component_cleared_hint">已改用自定义元件，库内元件已清除</string>
+    <string name="req_action_submit">提交申请</string>
+    <string name="req_submitting">提交中…</string>
+    <string name="req_create_success">申请已提交</string>
+    <string name="req_quantity_invalid">数量必须是整数</string>
+    <string name="req_no_approved_outbound">暂无已通过的使用申请</string>
+    <string name="req_loading">正在加载…</string>
+    <string name="req_outbound_option_format">%1$s · %2$s · 数量 %3$d</string>
+    <string name="req_outbound_helper_format">元件 %1$s · 数量 %2$d</string>
+    <string name="req_stock_helper_format">当前库存 %1$d %2$s</string>
+
+    <!-- 元件选择器 -->
+    <string name="req_component_pick_title">选择元件</string>
+    <string name="req_component_search_hint">搜索名称 / 型号 / 参数</string>
+    <string name="req_picker_empty">没有找到元件</string>
+    <string name="req_picker_error">加载失败，请重试</string>
+
+</resources>
