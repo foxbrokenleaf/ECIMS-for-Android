@@ -82,7 +82,7 @@
     <string name="maint_category_create_title">新增品类</string>
     <string name="maint_category_edit_title">编辑品类</string>
     <string name="maint_field_code">编码</string>
-    <string name="maint_category_code_helper">可留空；空编码全局只能有一个品类</string>
+    <string name="maint_category_code_helper">编码由系统自动生成，不可修改</string>
     <string name="maint_category_parent_none">无（顶层）</string>
     <string name="maint_category_parent_selected">上级品类：%1$s</string>
     <string name="maint_category_parent_id_format">上级品类：ID %1$d</string>

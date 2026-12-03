@@ -23,6 +23,10 @@
         android:title="@string/action_new_component"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_import"
+        android:title="@string/action_import"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_users"
         android:title="@string/action_users"
         app:showAsAction="never" />

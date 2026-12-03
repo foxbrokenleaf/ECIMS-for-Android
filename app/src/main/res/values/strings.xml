@@ -135,7 +135,7 @@
 
     <!-- 通用操作 / 更多入口 -->
     <string name="action_edit">编辑</string>
-    <string name="action_delete">停用</string>
+    <string name="action_delete">删除</string>
     <string name="action_close">关闭</string>
     <string name="action_save">保存</string>
     <string name="action_create">新建</string>
@@ -150,9 +150,47 @@
 
     <!-- 元件维护 -->
     <string name="component_saved">元件已保存</string>
-    <string name="component_deleted">元件已停用</string>
-    <string name="component_delete_title">停用元件</string>
-    <string name="component_delete_message">停用后列表不再显示该元件，历史库存流水会保留。</string>
+    <string name="component_deleted">元件已删除</string>
+    <string name="component_delete_title">删除元件</string>
+    <string name="component_delete_message">将从数据库直接删除该元件及其库存流水，不可恢复；若已被申请单引用则无法删除。</string>
+
+    <!-- 批量删除 / 批量导入 -->
+    <string name="action_import">导入元件</string>
+    <string name="action_delete_selected">删除</string>
+    <string name="action_cancel_selection">取消</string>
+    <string name="selection_count_format">已选 %1$d 项</string>
+    <string name="bulk_delete_title">批量删除元件</string>
+    <string name="bulk_delete_message">将直接删除所选元件及其库存流水，不可恢复；已被申请单引用的元件会被保留。</string>
+    <string name="bulk_delete_result_title">删除结果</string>
+    <string name="bulk_delete_result_format">已删除 %1$d 个，保留 %2$d 个。</string>
+    <string name="bulk_delete_protected_format">未删除：%1$s</string>
+    <string name="import_title">批量导入元件</string>
+    <string name="import_message">支持 .xlsx / .csv，单次最多 1000 行。必填「元件名称」「型号/料号」，以及「品类」或「品类编码」；每行独立处理，失败行不影响其它行。</string>
+    <string name="import_pick_file">选择文件</string>
+    <string name="import_download_template">下载模板</string>
+    <string name="import_template_downloading">正在下载导入模板…</string>
+    <string name="import_file_too_large">文件不能超过 10MB</string>
+    <string name="import_reading">正在读取文件…</string>
+    <string name="import_uploading">正在导入…</string>
+    <string name="import_result_title">导入结果</string>
+    <string name="import_result_format">共 %1$d 行：成功 %2$d 行，失败 %3$d 行。</string>
+    <string name="import_errors_header">失败明细：</string>
+    <string name="import_error_line">第 %1$d 行：%2$s</string>
+    <string name="import_errors_truncated">错误过多，仅显示部分</string>
+    <string name="import_failed">导入失败</string>
+    <string name="maint_category_code_auto">编码由系统自动生成，不可修改</string>
+    <string name="action_bulk_add_category">批量新增</string>
+    <string name="maint_bulk_category_title">批量新增子品类</string>
+    <string name="maint_bulk_names_hint">子品类名称（每行一个）</string>
+    <string name="maint_bulk_names_helper">每行一个名称；同名已存在的会跳过；单次最多 200 个。</string>
+    <string name="maint_bulk_parent_label">上级品类：%1$s</string>
+    <string name="maint_bulk_parent_none">无（顶级品类）</string>
+    <string name="maint_bulk_result_title">批量新增结果</string>
+    <string name="maint_bulk_result_format">共 %1$d 个：新增 %2$d 个，跳过 %3$d 个，失败 %4$d 个。</string>
+    <string name="maint_bulk_skipped_format">跳过：%1$s</string>
+    <string name="maint_bulk_error_format">失败：%1$s</string>
+    <string name="maint_bulk_names_required">请填写至少一个子品类名称</string>
+    <string name="maint_bulk_category_saved">批量新增完成</string>
 
     <!-- 标签打印 -->
     <string name="label_print_title">打印标签</string>

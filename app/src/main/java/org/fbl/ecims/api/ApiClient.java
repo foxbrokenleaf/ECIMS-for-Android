@@ -1,17 +1,21 @@
 package org.fbl.ecims.api;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import com.google.gson.reflect.TypeToken;
 
+import org.fbl.ecims.model.BulkCategoryResult;
+import org.fbl.ecims.model.BulkDeleteResult;
 import org.fbl.ecims.model.Category;
 import org.fbl.ecims.model.CategoryDraft;
 import org.fbl.ecims.model.CategoryList;
 import org.fbl.ecims.model.Component;
 import org.fbl.ecims.model.ComponentDraft;
+import org.fbl.ecims.model.ComponentImportResult;
 import org.fbl.ecims.model.ComponentQuery;
 import org.fbl.ecims.model.Dashboard;
 import org.fbl.ecims.model.LabelPreview;
@@ -165,6 +169,28 @@ public final class ApiClient {
         post("/categories/" + id + "/delete/", new JsonObject(), JsonObject.class, true);
     }
 
+    /**
+     * 在指定品类下批量新增子品类；{@code parentId == null} 表示创建为顶级品类。
+     * 每个名称独立创建，同名会跳过。
+     */
+    public BulkCategoryResult bulkCreateCategories(Long parentId, List<String> names)
+            throws ApiException {
+        JsonObject body = new JsonObject();
+        if (parentId != null) {
+            body.addProperty("parent", parentId);
+        }
+        JsonArray array = new JsonArray();
+        if (names != null) {
+            for (String name : names) {
+                if (name != null && !name.trim().isEmpty()) {
+                    array.add(name.trim());
+                }
+            }
+        }
+        body.add("names", array);
+        return post("/categories/bulk-create/", body, BulkCategoryResult.class, true);
+    }
+
     // ------------------------------------------------------------------ 元件
 
     public Page<Component> components(ComponentQuery query) throws ApiException {
@@ -216,6 +242,37 @@ public final class ApiClient {
 
     public void deleteComponent(long id) throws ApiException {
         post("/components/" + id + "/delete/", new JsonObject(), JsonObject.class, true);
+    }
+
+    /** 批量导入元件（multipart，文件字段名 {@code file}，支持 xlsx/csv）。 */
+    public ComponentImportResult importComponents(UploadFile file) throws ApiException {
+        if (file == null) {
+            throw new IllegalArgumentException("file == null");
+        }
+        Map<String, UploadFile> files = new LinkedHashMap<>();
+        files.put("file", file);
+        return postMultipart("/components/import/", new LinkedHashMap<>(),
+                files, ComponentImportResult.class);
+    }
+
+    /** 下载批量导入模板（xlsx，仅超级用户）。 */
+    public DownloadResult downloadImportTemplate() throws ApiException {
+        return download("/components/import/template/", null);
+    }
+
+    /** 批量删除元件（直接删除，库存流水级联删除；被申请单引用时返回 protected 列表）。 */
+    public BulkDeleteResult bulkDeleteComponents(List<Long> ids) throws ApiException {
+        JsonObject body = new JsonObject();
+        JsonArray array = new JsonArray();
+        if (ids != null) {
+            for (Long id : ids) {
+                if (id != null) {
+                    array.add(id);
+                }
+            }
+        }
+        body.add("ids", array);
+        return post("/components/bulk-delete/", body, BulkDeleteResult.class, true);
     }
 
     // ------------------------------------------------------------------ 库存

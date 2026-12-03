@@ -16,13 +16,23 @@ import org.fbl.ecims.util.Format;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
-/** 元件列表适配器；末位可显示「加载更多」页脚。 */
+/**
+ * 元件列表适配器；末位可显示「加载更多」页脚。
+ * 支持长按进入多选（批量删除）：选中状态由适配器维护，界面通过回调刷新计数。
+ */
 public class ComponentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     public interface OnComponentClickListener {
         void onComponentClick(Component component);
+    }
+
+    public interface OnComponentLongClickListener {
+        void onComponentLongClick(Component component);
     }
 
     private static final int TYPE_ITEM = 1;
@@ -30,16 +40,39 @@ public class ComponentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
 
     private final List<Component> items = new ArrayList<>();
     private final OnComponentClickListener listener;
+    private final OnComponentLongClickListener longClickListener;
+    private final Set<Long> selectedIds = new LinkedHashSet<>();
+
     private boolean footerVisible;
+    private boolean selectionMode;
+    private Runnable selectionChanged;
 
     public ComponentAdapter(OnComponentClickListener listener) {
+        this(listener, null);
+    }
+
+    public ComponentAdapter(OnComponentClickListener listener,
+                            OnComponentLongClickListener longClickListener) {
         this.listener = listener;
+        this.longClickListener = longClickListener;
+    }
+
+    public void setOnSelectionChanged(Runnable callback) {
+        this.selectionChanged = callback;
     }
 
     public void submit(List<Component> data) {
         items.clear();
         if (data != null) {
             items.addAll(data);
+        }
+        if (selectionMode) {
+            Set<Long> present = new HashSet<>();
+            for (Component component : items) {
+                present.add(component.id);
+            }
+            selectedIds.retainAll(present);
+            notifySelectionChanged();
         }
         notifyDataSetChanged();
     }
@@ -75,14 +108,68 @@ public class ComponentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
         }
     }
 
-    /** 元件被停用后从列表移除。 */
+    /** 元件被删除后从列表移除。 */
     public void remove(long componentId) {
         for (int index = 0; index < items.size(); index++) {
             if (items.get(index).id == componentId) {
                 items.remove(index);
+                selectedIds.remove(componentId);
                 notifyItemRemoved(index);
+                notifySelectionChanged();
                 return;
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ 多选
+
+    public boolean isSelectionMode() {
+        return selectionMode;
+    }
+
+    public void setSelectionMode(boolean enabled) {
+        if (selectionMode == enabled) {
+            return;
+        }
+        selectionMode = enabled;
+        if (!enabled) {
+            selectedIds.clear();
+        }
+        notifyDataSetChanged();
+        notifySelectionChanged();
+    }
+
+    public void toggleSelection(long componentId) {
+        if (selectedIds.contains(componentId)) {
+            selectedIds.remove(componentId);
+        } else {
+            selectedIds.add(componentId);
+        }
+        notifyDataSetChanged();
+        notifySelectionChanged();
+    }
+
+    public int selectedCount() {
+        return selectedIds.size();
+    }
+
+    public boolean isSelected(long componentId) {
+        return selectedIds.contains(componentId);
+    }
+
+    public List<Long> selectedIds() {
+        return new ArrayList<>(selectedIds);
+    }
+
+    public void clearSelection() {
+        selectedIds.clear();
+        notifyDataSetChanged();
+        notifySelectionChanged();
+    }
+
+    private void notifySelectionChanged() {
+        if (selectionChanged != null) {
+            selectionChanged.run();
         }
     }
 
@@ -109,8 +196,30 @@ public class ComponentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         if (holder instanceof ComponentHolder) {
-            ((ComponentHolder) holder).bind(items.get(position), listener);
+            ((ComponentHolder) holder).bind(items.get(position), this);
         }
+    }
+
+    private void onItemClicked(Component component) {
+        if (selectionMode) {
+            toggleSelection(component.id);
+            return;
+        }
+        if (listener != null) {
+            listener.onComponentClick(component);
+        }
+    }
+
+    private boolean onItemLongClicked(Component component) {
+        if (!selectionMode && longClickListener != null) {
+            longClickListener.onComponentLongClick(component);
+            return true;
+        }
+        if (selectionMode) {
+            toggleSelection(component.id);
+            return true;
+        }
+        return false;
     }
 
     static class ComponentHolder extends RecyclerView.ViewHolder {
@@ -122,7 +231,7 @@ public class ComponentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
             this.binding = binding;
         }
 
-        void bind(final Component component, final OnComponentClickListener listener) {
+        void bind(final Component component, final ComponentAdapter adapter) {
             binding.tvName.setText(Format.text(component.name));
             binding.tvModel.setText(buildModelLine(component));
             binding.tvMeta.setText(buildMetaLine(component));
@@ -142,11 +251,12 @@ public class ComponentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
                 binding.tvLocation.setText(component.storageLocation);
             }
 
-            binding.getRoot().setOnClickListener(view -> {
-                if (listener != null) {
-                    listener.onComponentClick(component);
-                }
-            });
+            boolean selecting = adapter.isSelectionMode();
+            binding.checkbox.setVisibility(selecting ? View.VISIBLE : View.GONE);
+            binding.checkbox.setChecked(selecting && adapter.isSelected(component.id));
+
+            binding.getRoot().setOnClickListener(view -> adapter.onItemClicked(component));
+            binding.getRoot().setOnLongClickListener(view -> adapter.onItemLongClicked(component));
         }
 
         private static String buildModelLine(Component component) {

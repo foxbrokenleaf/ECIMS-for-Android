@@ -55,6 +55,9 @@ public class ComponentDetailActivity extends BaseActivity
     /** 返回列表时回写的元件 JSON，用于同步最新库存。 */
     public static final String RESULT_COMPONENT = "result_component";
 
+    /** 元件已被删除（列表需要移除该行）。 */
+    public static final String RESULT_DELETED = "result_deleted";
+
     private final Gson gson = new Gson();
     private final List<StockRecord> records = new ArrayList<>();
 
@@ -65,6 +68,7 @@ public class ComponentDetailActivity extends BaseActivity
     private int recordsPage;
     private int recordsPages = 1;
     private boolean loadingRecords;
+    private boolean deleted;
 
     private final ActivityResultLauncher<android.content.Intent> editLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -157,6 +161,9 @@ public class ComponentDetailActivity extends BaseActivity
         if (component != null) {
             Intent data = new Intent();
             data.putExtra(RESULT_COMPONENT, gson.toJson(component));
+            if (deleted) {
+                data.putExtra(RESULT_DELETED, true);
+            }
             setResult(RESULT_OK, data);
         }
         super.finish();
@@ -577,10 +584,6 @@ public class ComponentDetailActivity extends BaseActivity
         if (component == null) {
             return;
         }
-        if (!component.active) {
-            toast(getString(R.string.inactive_badge));
-            return;
-        }
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.component_delete_title)
                 .setMessage(R.string.component_delete_message)
@@ -605,9 +608,7 @@ public class ComponentDetailActivity extends BaseActivity
                     return;
                 }
                 binding.progressBar.setVisibility(View.GONE);
-                if (component != null) {
-                    component.active = false;
-                }
+                deleted = true;
                 toast(getString(R.string.component_deleted));
                 finish();
             }

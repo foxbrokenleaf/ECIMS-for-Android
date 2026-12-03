@@ -21,8 +21,10 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import org.fbl.ecims.api.ApiException;
 import org.fbl.ecims.databinding.ActivityCategoryManageBinding;
+import org.fbl.ecims.databinding.DialogCategoryBulkBinding;
 import org.fbl.ecims.databinding.DialogCategoryEditBinding;
 import org.fbl.ecims.databinding.ItemCategoryManageBinding;
+import org.fbl.ecims.model.BulkCategoryResult;
 import org.fbl.ecims.model.Category;
 import org.fbl.ecims.model.CategoryDraft;
 import org.fbl.ecims.util.Format;
@@ -30,8 +32,10 @@ import org.fbl.ecims.util.Tasks;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 品类维护：展示全部启用中的品类（按 full_path 排序），点击条目编辑，
@@ -73,6 +77,10 @@ public class CategoryManageActivity extends BaseActivity {
         if (addItem != null) {
             addItem.setVisible(canCreate);
         }
+        MenuItem bulkItem = binding.toolbar.getMenu().findItem(R.id.action_bulk_add_category);
+        if (bulkItem != null) {
+            bulkItem.setVisible(canCreate);
+        }
         binding.toolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == R.id.action_add_category) {
                 if (!canCreate) {
@@ -80,6 +88,14 @@ public class CategoryManageActivity extends BaseActivity {
                     return true;
                 }
                 showEditor(null);
+                return true;
+            }
+            if (item.getItemId() == R.id.action_bulk_add_category) {
+                if (!canCreate) {
+                    toast(getString(R.string.maint_superuser_only_category));
+                    return true;
+                }
+                showBulkCreate();
                 return true;
             }
             return false;
@@ -179,9 +195,13 @@ public class CategoryManageActivity extends BaseActivity {
         final boolean editing = editingCategory != null;
         final Long[] parentId = {editing ? editingCategory.parentId : null};
 
+        dialogBinding.etCode.setEnabled(false);
         if (editing) {
             dialogBinding.etName.setText(editingCategory.name == null ? "" : editingCategory.name);
             dialogBinding.etCode.setText(editingCategory.code == null ? "" : editingCategory.code);
+        } else {
+            // 编码由服务端自动生成，新增时不需要展示
+            dialogBinding.tilCode.setVisibility(View.GONE);
         }
         updateParentButton(dialogBinding, parentId[0]);
         dialogBinding.btnParent.setOnClickListener(view ->
@@ -287,7 +307,6 @@ public class CategoryManageActivity extends BaseActivity {
                               @Nullable Long parentId) {
         CategoryDraft draft = new CategoryDraft();
         draft.name = textOf(dialogBinding.etName);
-        draft.code = textOf(dialogBinding.etCode);
         draft.description = textOf(dialogBinding.etDescription);
         draft.parentId = parentId;
 
@@ -334,6 +353,175 @@ public class CategoryManageActivity extends BaseActivity {
                 showError(error, null);
             }
         });
+    }
+
+    // ------------------------------------------------------------------ 批量新增
+
+    private void showBulkCreate() {
+        final DialogCategoryBulkBinding dialogBinding =
+                DialogCategoryBulkBinding.inflate(getLayoutInflater());
+        final Long[] parentId = {null};
+        updateBulkParentButton(dialogBinding, parentId[0]);
+        dialogBinding.btnParent.setOnClickListener(view ->
+                showBulkParentPicker(dialogBinding, parentId));
+
+        final AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.maint_bulk_category_title)
+                .setView(dialogBinding.getRoot())
+                .setPositiveButton(R.string.maint_action_add_category, null)
+                .setNegativeButton(R.string.action_cancel, null)
+                .create();
+        dialog.setOnShowListener(ignored -> {
+            Button positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (positive != null) {
+                positive.setOnClickListener(view ->
+                        submitBulk(dialog, dialogBinding, parentId[0]));
+            }
+        });
+        dialog.show();
+    }
+
+    private void updateBulkParentButton(DialogCategoryBulkBinding dialogBinding,
+                                        @Nullable Long parentId) {
+        String label;
+        if (parentId == null) {
+            label = getString(R.string.maint_bulk_parent_none);
+        } else {
+            Category parent = categoryIndex.get(parentId);
+            label = parent == null ? String.valueOf(parentId) : parent.fullPathOrName();
+        }
+        dialogBinding.btnParent.setText(getString(R.string.maint_bulk_parent_label, label));
+    }
+
+    private void showBulkParentPicker(DialogCategoryBulkBinding dialogBinding,
+                                      final Long[] parentId) {
+        final List<Category> candidates = parentCandidates(null);
+        final List<String> labels = new ArrayList<>();
+        labels.add(getString(R.string.maint_bulk_parent_none));
+        int checked = 0;
+        for (int index = 0; index < candidates.size(); index++) {
+            Category candidate = candidates.get(index);
+            labels.add(candidate.fullPathOrName());
+            if (parentId[0] != null && candidate.id == parentId[0]) {
+                checked = index + 1;
+            }
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.maint_category_parent_title)
+                .setSingleChoiceItems(labels.toArray(new String[0]), checked, (dialog, which) -> {
+                    parentId[0] = which == 0 ? null : candidates.get(which - 1).id;
+                    updateBulkParentButton(dialogBinding, parentId[0]);
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void submitBulk(final AlertDialog dialog,
+                            DialogCategoryBulkBinding dialogBinding,
+                            @Nullable Long parentId) {
+        List<String> names = parseNames(textOf(dialogBinding.etNames));
+        if (names.isEmpty()) {
+            dialogBinding.tvError.setText(R.string.maint_bulk_names_required);
+            dialogBinding.tvError.setVisibility(View.VISIBLE);
+            return;
+        }
+        dialogBinding.tvError.setVisibility(View.GONE);
+        final Button positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        if (positive != null) {
+            positive.setEnabled(false);
+            positive.setText(R.string.maint_saving);
+        }
+
+        Tasks.run(() -> api().bulkCreateCategories(parentId, names),
+                new Tasks.Callback<BulkCategoryResult>() {
+                    @Override
+                    public void onSuccess(BulkCategoryResult value) {
+                        if (!isAlive()) {
+                            return;
+                        }
+                        if (dialog.isShowing()) {
+                            dialog.dismiss();
+                        }
+                        showMessage(getString(R.string.maint_bulk_category_saved), null, null);
+                        if (value != null) {
+                            showBulkResult(value);
+                        }
+                        loadCategories();
+                    }
+
+                    @Override
+                    public void onError(ApiException error) {
+                        if (!isAlive()) {
+                            return;
+                        }
+                        if (handleAuthFailure(error)) {
+                            if (dialog.isShowing()) {
+                                dialog.dismiss();
+                            }
+                            return;
+                        }
+                        if (positive != null) {
+                            positive.setEnabled(true);
+                            positive.setText(R.string.maint_action_add_category);
+                        }
+                        dialogBinding.tvError.setText(error.userMessage());
+                        dialogBinding.tvError.setVisibility(View.VISIBLE);
+                    }
+                });
+    }
+
+    private void showBulkResult(BulkCategoryResult result) {
+        StringBuilder message = new StringBuilder(getString(
+                R.string.maint_bulk_result_format, result.total,
+                result.createdOrEmpty().size(), result.skippedOrEmpty().size(),
+                result.errorsOrEmpty().size()));
+        if (!result.skippedOrEmpty().isEmpty()) {
+            message.append('\n').append(getString(R.string.maint_bulk_skipped_format,
+                    joinLimited(result.skippedOrEmpty(), 8)));
+        }
+        if (!result.errorsOrEmpty().isEmpty()) {
+            List<String> errorTexts = new ArrayList<>();
+            for (BulkCategoryResult.BulkCategoryError error : result.errorsOrEmpty()) {
+                String name = error.name == null ? "" : error.name;
+                String detail = error.message == null ? "" : error.message;
+                errorTexts.add(name + "：" + detail);
+            }
+            message.append('\n').append(getString(R.string.maint_bulk_error_format,
+                    joinLimited(errorTexts, 5)));
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.maint_bulk_result_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.action_ok, null)
+                .show();
+    }
+
+    private static String joinLimited(List<String> values, int limit) {
+        StringBuilder builder = new StringBuilder();
+        for (int index = 0; index < values.size() && index < limit; index++) {
+            if (builder.length() > 0) {
+                builder.append("、");
+            }
+            builder.append(values.get(index));
+        }
+        if (values.size() > limit) {
+            builder.append(" 等 ").append(values.size()).append(" 个");
+        }
+        return builder.toString();
+    }
+
+    private static List<String> parseNames(String raw) {
+        Set<String> unique = new LinkedHashSet<>();
+        if (raw != null) {
+            for (String part : raw.split("[\\r\\n,，;；]+")) {
+                String name = part.trim();
+                if (!name.isEmpty()) {
+                    unique.add(name);
+                }
+            }
+        }
+        return new ArrayList<>(unique);
     }
 
     // ------------------------------------------------------------------ 停用

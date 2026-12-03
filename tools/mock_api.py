@@ -26,7 +26,9 @@
 与真实后端相比的简化点（不影响 App 联调）：
 
 - 打印始终成功（内置一台演示打印机，等价于 DTPWEB_DRY_RUN）；
-- Excel 导出是仅含表头与数据的最小合法 xlsx，不含样式与自动筛选；
+- Excel 导出、导入模板都是仅含表头与数据的最小合法 xlsx，不含样式；
+- 批量导入支持 .csv（UTF-8/UTF-8 BOM/GBK）与最小 .xlsx 解析（内联字符串、
+  共享字符串、数字单元格），不支持复杂样式/公式；
 - 附件（datasheet / image）只保存在内存中，供 URL 回读，重启后丢失；
 - logout 不会吊销固定 token；用户密码校验简化为「长度 ≥ 8 位」；
 - 数据量大时分页与筛选在内存里完成，适合演示而非压测。
@@ -35,6 +37,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import io
 import json
 import math
@@ -42,6 +45,7 @@ import re
 import threading
 import uuid
 import zipfile
+import xml.etree.ElementTree as ET
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -59,6 +63,86 @@ XLSX_CONTENT_TYPE = (
 XLSX_FALLBACK_FILENAME = "labels-export.xlsx"
 MAX_LABELS = 500
 MAX_COPIES = 100
+MAX_BULK_CATEGORIES = 200
+MAX_IMPORT_ROWS = 1000
+MAX_IMPORT_ERRORS = 50
+IMPORT_TEMPLATE_FILENAME = "元件批量导入模板.xlsx"
+IMPORT_TEMPLATE_FALLBACK = "components-import-template.xlsx"
+
+IMPORT_HEADERS = [
+    "元件名称", "型号/料号", "品类", "品类编码", "制造商", "封装", "安装方式",
+    "参数值", "精度/容差", "额定电压", "额定功率", "单位", "安全库存",
+    "初始库存", "存放位置", "批次号", "参考单价", "供应商", "描述",
+    "扩展参数", "UID",
+]
+
+# 与 components/importers.py 的表头别名保持一致
+HEADER_ALIASES = {
+    "名称": "元件名称",
+    "元件名": "元件名称",
+    "型号": "型号/料号",
+    "料号": "型号/料号",
+    "型号料号": "型号/料号",
+    "品类名称": "品类",
+    "类别": "品类",
+    "分类": "品类",
+    "厂商": "制造商",
+    "厂家": "制造商",
+    "安装": "安装方式",
+    "封装形式": "封装",
+    "参数": "参数值",
+    "精度": "精度/容差",
+    "容差": "精度/容差",
+    "库存": "初始库存",
+    "当前库存": "初始库存",
+    "初始数量": "初始库存",
+    "单价": "参考单价",
+    "备注": "描述",
+    "说明": "描述",
+    "扩展": "扩展参数",
+    "额外参数": "扩展参数",
+    "唯一标识": "UID",
+    "唯一标识符id": "UID",
+    "uniqueid": "UID",
+    "uid": "UID",
+}
+
+MOUNT_TYPE_ALIASES = {
+    "SMD": "SMD",
+    "贴片": "SMD",
+    "表面贴装": "SMD",
+    "THT": "THT",
+    "插件": "THT",
+    "直插": "THT",
+    "通孔": "THT",
+    "OTHER": "OTHER",
+    "其他": "OTHER",
+}
+
+# 导入失败时用于拼出与后端 ComponentForm 相近的字段级提示
+IMPORT_FIELD_LABELS = {
+    "uid": "唯一标识符ID",
+    "name": "元件名称",
+    "model_number": "型号/料号",
+    "category": "所属品类",
+    "manufacturer": "制造商",
+    "description": "描述",
+    "package": "封装",
+    "mount_type": "安装方式",
+    "value": "参数值",
+    "tolerance": "精度/容差",
+    "voltage_rating": "额定电压",
+    "power_rating": "额定功率",
+    "extra_specs": "扩展参数",
+    "safety_stock": "安全库存",
+    "unit": "单位",
+    "storage_location": "存放位置",
+    "batch_number": "批次号",
+    "reference_price": "参考单价",
+    "supplier": "供应商",
+    "initial_stock": "初始入库数量",
+    "__all__": "表单",
+}
 
 UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
@@ -146,14 +230,18 @@ USERS = [
 ]
 
 CATEGORIES = [
-    {"id": 1, "name": "电阻", "code": "RES", "parent_id": None,
-     "description": "", "is_active": True},
-    {"id": 2, "name": "贴片电阻", "code": "RES-SMD", "parent_id": 1,
-     "description": "", "is_active": True},
-    {"id": 3, "name": "电容", "code": "CAP", "parent_id": None,
-     "description": "", "is_active": True},
-    {"id": 4, "name": "电解电容", "code": "CAP-ELEC", "parent_id": 3,
-     "description": "", "is_active": True},
+    {"id": 1, "name": "电阻",
+     "code": "CAT-3D1D2A268C764F00B6C859DA46700008",
+     "parent_id": None, "description": "", "is_active": True},
+    {"id": 2, "name": "贴片电阻",
+     "code": "CAT-5A2B7C4D9E8F4A1B3C6D0E2F4A6B8C0D",
+     "parent_id": 1, "description": "", "is_active": True},
+    {"id": 3, "name": "电容",
+     "code": "CAT-9F8E7D6C5B4A4938271605F4E3D2C1B0",
+     "parent_id": None, "description": "", "is_active": True},
+    {"id": 4, "name": "电解电容",
+     "code": "CAT-0A1B2C3D4E5F46778899AABBCCDDEEFF",
+     "parent_id": 3, "description": "", "is_active": True},
 ]
 
 COMPONENTS = [
@@ -872,14 +960,9 @@ def find_user(username: str):
     return next((u for u in USERS if u["username"].lower() == needle), None)
 
 
-def category_code_available(code: str, exclude_id=None) -> bool:
-    for category in CATEGORIES:
-        if category["code"] != code:
-            continue
-        if exclude_id is not None and category["id"] == exclude_id:
-            continue
-        return False
-    return True
+def generate_category_code() -> str:
+    """与 components/models.py::generate_category_code 一致。"""
+    return "CAT-{}".format(uuid.uuid4().hex.upper())
 
 
 def category_name_available(name: str, parent_id, exclude_id=None) -> bool:
@@ -892,9 +975,57 @@ def category_name_available(name: str, parent_id, exclude_id=None) -> bool:
     return True
 
 
+def bulk_create_categories(parent_id, names):
+    """与 components/services.py::bulk_create_categories 保持一致。"""
+    normalized, seen = [], set()
+    for raw in names:
+        name = str(raw).strip() if raw else ""
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        normalized.append(name)
+
+    if len(normalized) > MAX_BULK_CATEGORIES:
+        raise ValueError(
+            "单次最多创建 {} 个品类，当前 {} 个。".format(
+                MAX_BULK_CATEGORIES, len(normalized)))
+
+    existing = {
+        category["name"] for category in CATEGORIES
+        if category["parent_id"] == parent_id
+    }
+    created, skipped, errors = [], [], []
+    for name in normalized:
+        if name in existing:
+            skipped.append(name)
+            continue
+        if len(name) > 100:
+            errors.append({"name": name, "message": "品类名称不能超过 100 个字符。"})
+            continue
+        category = {
+            "id": _next_id(CATEGORIES),
+            "name": name,
+            "code": generate_category_code(),
+            "parent_id": parent_id,
+            "description": "",
+            "is_active": True,
+        }
+        CATEGORIES.append(category)
+        existing.add(name)
+        created.append(category)
+
+    return {
+        "total": len(normalized),
+        "created": created,
+        "skipped": skipped,
+        "errors": errors,
+    }
+
+
 def first_active_category():
+    """与后端 order_by("pk").first() 一致：按主键取第一个启用品类。"""
     candidates = [c for c in CATEGORIES if c["is_active"]]
-    candidates.sort(key=lambda c: (c["code"], c["name"]))
+    candidates.sort(key=lambda c: c["id"])
     return candidates[0] if candidates else None
 
 
@@ -913,6 +1044,60 @@ def next_apply_no(kind: str) -> str:
 
 def next_record_id() -> int:
     return max([r["id"] for c in COMPONENTS for r in c["records"]] + [0]) + 1
+
+
+def _create_component_record(user: dict, data: dict, uid: str, initial_stock: int,
+                             datasheet=None, image=None) -> dict:
+    """按已校验的字段落库（含初始入库流水），返回新元件。"""
+    now = _now()
+    component = {
+        "id": _next_id(COMPONENTS),
+        "uid": uid,
+        "name": data["name"],
+        "model_number": data["model_number"],
+        "category_id": data["category_id"],
+        "manufacturer": data["manufacturer"],
+        "description": data["description"],
+        "package": data["package"],
+        "mount_type": data["mount_type"],
+        "mount_type_display": MOUNT_TYPE_LABELS[data["mount_type"]],
+        "value": data["value"],
+        "tolerance": data["tolerance"],
+        "voltage_rating": data["voltage_rating"],
+        "power_rating": data["power_rating"],
+        "extra_specs": data["extra_specs"],
+        "stock_quantity": 0,
+        "safety_stock": data["safety_stock"],
+        "unit": data["unit"],
+        "storage_location": data["storage_location"],
+        "batch_number": data["batch_number"],
+        "reference_price": data["reference_price"],
+        "supplier": data["supplier"],
+        "is_active": data["is_active"],
+        "created_by": user["username"],
+        "created_at": now,
+        "updated_at": now,
+        "datasheet": datasheet,
+        "image": image,
+        "records": [],
+    }
+    COMPONENTS.append(component)
+
+    if initial_stock:
+        component["stock_quantity"] = initial_stock
+        component["records"].insert(0, {
+            "id": next_record_id(),
+            "record_type": "IN",
+            "quantity": initial_stock,
+            "quantity_after": initial_stock,
+            "unit_price": component["reference_price"],
+            "batch_number": component["batch_number"],
+            "storage_location": component["storage_location"],
+            "remark": "新增元件初始入库",
+            "operator": user["username"],
+            "created_at": now,
+        })
+    return component
 
 
 def component_data(fields: dict, files: dict, existing: dict = None):
@@ -1313,6 +1498,284 @@ def parse_multipart(raw: bytes, boundary: str):
     return fields, files
 
 
+# ---------------------------------------------------------------------------
+# 批量导入（CSV / 最小 xlsx 解析）
+# ---------------------------------------------------------------------------
+
+
+class ImportFileError(Exception):
+    """文件本身无法解析（格式/表头/行数），message 可直接展示。"""
+
+
+def _normalize_header(value) -> str:
+    return re.sub(r"\s+", "", str(value or "")).replace("／", "/")
+
+
+def _canonical_header(value):
+    header = _normalize_header(value)
+    if header in IMPORT_HEADERS:
+        return header
+    return HEADER_ALIASES.get(header) or HEADER_ALIASES.get(header.lower())
+
+
+def _read_csv_rows(data: bytes) -> list:
+    """UTF-8（含 BOM）优先，兼容 GBK，与后端 _read_rows 一致。"""
+    for encoding in ("utf-8-sig", "gbk"):
+        try:
+            text = data.decode(encoding)
+            break
+        except UnicodeDecodeError:
+            continue
+    else:
+        raise ImportFileError("CSV 文件请使用 UTF-8 或 GBK 编码。")
+    return list(csv.reader(io.StringIO(text)))
+
+
+def _column_index(letters: str) -> int:
+    index = 0
+    for char in letters.upper():
+        if "A" <= char <= "Z":
+            index = index * 26 + (ord(char) - 64)
+    return index
+
+
+def _xlsx_cell_value(cell, shared_strings: list) -> str:
+    cell_type = cell.get("t") or ""
+    if cell_type == "inlineStr":
+        return "".join(
+            node.text or "" for node in cell.iter() if node.tag.endswith("}t"))
+    value_node = next(
+        (node for node in cell if node.tag.endswith("}v")), None)
+    text = value_node.text if value_node is not None and value_node.text else ""
+    if cell_type == "s":
+        try:
+            return shared_strings[int(text)]
+        except (IndexError, ValueError):
+            return ""
+    if cell_type == "b":
+        return "TRUE" if text == "1" else "FALSE"
+    return text
+
+
+def _read_xlsx_rows(data: bytes) -> list:
+    """最小 xlsx 解析：支持 inlineStr / sharedStrings / 数字单元格。"""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            names = archive.namelist()
+            shared_strings = []
+            if "xl/sharedStrings.xml" in names:
+                root = ET.fromstring(archive.read("xl/sharedStrings.xml"))
+                for item in root:
+                    if not item.tag.endswith("}si"):
+                        continue
+                    shared_strings.append("".join(
+                        node.text or "" for node in item.iter()
+                        if node.tag.endswith("}t")))
+            sheet_names = [
+                name for name in names
+                if name.startswith("xl/worksheets/") and name.endswith(".xml")
+            ]
+            if not sheet_names:
+                raise ImportFileError("Excel 文件缺少工作表。")
+            sheet_name = (
+                "xl/worksheets/sheet1.xml"
+                if "xl/worksheets/sheet1.xml" in sheet_names
+                else sorted(sheet_names)[0]
+            )
+            root = ET.fromstring(archive.read(sheet_name))
+    except ImportFileError:
+        raise
+    except (zipfile.BadZipFile, KeyError, ET.ParseError, OSError) as exc:
+        raise ImportFileError("无法读取 Excel 文件：{}".format(exc)) from exc
+
+    rows = []
+    for row_node in root.iter():
+        if not row_node.tag.endswith("}row"):
+            continue
+        cells = {}
+        for cell in row_node:
+            if not cell.tag.endswith("}c"):
+                continue
+            ref = cell.get("r") or ""
+            match = re.match(r"([A-Za-z]+)", ref)
+            if match:
+                column = _column_index(match.group(1))
+            else:
+                column = (max(cells) + 1) if cells else 1
+            cells[column] = _xlsx_cell_value(cell, shared_strings)
+        if cells:
+            rows.append([cells.get(i, "") for i in range(1, max(cells) + 1)])
+        else:
+            rows.append([])
+    return rows
+
+
+def _parse_import_table(filename: str, data: bytes) -> list:
+    name = (filename or "").lower()
+    if name.endswith(".csv"):
+        rows = _read_csv_rows(data)
+    elif name.endswith(".xlsx"):
+        rows = _read_xlsx_rows(data)
+    else:
+        raise ImportFileError("仅支持 .xlsx 或 .csv 文件。")
+
+    if not rows:
+        raise ImportFileError("文件是空的。")
+
+    headers = [_canonical_header(cell) for cell in rows[0]]
+    if not any(headers):
+        raise ImportFileError("第一行必须是表头。")
+
+    missing = [name for name in ("元件名称", "型号/料号") if name not in headers]
+    if "品类" not in headers and "品类编码" not in headers:
+        missing.append("品类（或品类编码）")
+    if missing:
+        raise ImportFileError("缺少表头：" + "、".join(missing))
+    if len(headers) != len(set(headers)):
+        raise ImportFileError("表头存在重复列，请检查文件。")
+
+    data_rows = []
+    for raw_row in rows[1:]:
+        if all(_text(cell) == "" for cell in raw_row):
+            continue
+        data_rows.append(dict(zip(headers, raw_row)))
+
+    if not data_rows:
+        raise ImportFileError("没有找到可导入的数据行。")
+    if len(data_rows) > MAX_IMPORT_ROWS:
+        raise ImportFileError(
+            "单次最多导入 {} 行，当前文件有 {} 行。".format(
+                MAX_IMPORT_ROWS, len(data_rows)))
+    return data_rows
+
+
+def _category_indexes():
+    categories = [c for c in CATEGORIES if c["is_active"]]
+    by_code = {c["code"]: c for c in categories}
+    by_path, by_name, duplicate_names = {}, {}, set()
+    for category in categories:
+        by_path[category_full_path(category)] = category
+        if category["name"] in by_name:
+            duplicate_names.add(category["name"])
+        else:
+            by_name[category["name"]] = category
+    for name in duplicate_names:
+        by_name.pop(name, None)
+    return by_code, by_path, by_name
+
+
+def _resolve_import_category(row: dict, indexes):
+    by_code, by_path, by_name = indexes
+    code = _text(row.get("品类编码"))
+    if code:
+        category = by_code.get(code)
+        if category is None:
+            return None, "品类编码「{}」不存在".format(code)
+        return category, None
+
+    path = _text(row.get("品类")).replace("\\", "/")
+    if not path:
+        return None, "品类为空，请填写品类完整路径或品类编码"
+    path = "/".join(part.strip() for part in path.split("/") if part.strip())
+    category = by_path.get(path)
+    if category is not None:
+        return category, None
+    category = by_name.get(path)
+    if category is not None:
+        return category, None
+    return None, "品类「{}」不存在（若名称不唯一，请填写完整路径）".format(path)
+
+
+def _import_mount_type(value) -> str:
+    text = _text(value).upper()
+    if not text:
+        return "SMD"
+    for key, code in MOUNT_TYPE_ALIASES.items():
+        if key.upper() == text:
+            return code
+    return text
+
+
+def _import_row_fields(row: dict, category: dict) -> dict:
+    return {
+        "uid": _text(row.get("UID")),
+        "name": _text(row.get("元件名称")),
+        "model_number": _text(row.get("型号/料号")),
+        "category": category["id"],
+        "manufacturer": _text(row.get("制造商")),
+        "description": _text(row.get("描述")),
+        "package": _text(row.get("封装")),
+        "mount_type": _import_mount_type(row.get("安装方式")),
+        "value": _text(row.get("参数值")),
+        "tolerance": _text(row.get("精度/容差")),
+        "voltage_rating": _text(row.get("额定电压")),
+        "power_rating": _text(row.get("额定功率")),
+        "extra_specs": _text(row.get("扩展参数")) or "{}",
+        "safety_stock": _text(row.get("安全库存")) or 0,
+        "unit": _text(row.get("单位")) or "个",
+        "storage_location": _text(row.get("存放位置")),
+        "batch_number": _text(row.get("批次号")),
+        "reference_price": _text(row.get("参考单价")) or "0.0000",
+        "supplier": _text(row.get("供应商")),
+        "is_active": True,
+        "initial_stock": _text(row.get("初始库存")) or 0,
+    }
+
+
+def _format_import_errors(field_errors: dict) -> str:
+    parts = []
+    for field, items in field_errors.items():
+        label = IMPORT_FIELD_LABELS.get(field, field)
+        for item in items:
+            parts.append("{}：{}".format(label, item.get("message", "")))
+    return "；".join(parts)[:500]
+
+
+def import_components(uploaded: dict, user: dict) -> dict:
+    """逐行导入元件；每行独立，返回 {total, created, failed, errors...}。"""
+    rows = _parse_import_table(
+        uploaded.get("filename", ""), uploaded.get("data") or b"")
+    indexes = _category_indexes()
+
+    created = 0
+    errors = []
+    for row_number, row in enumerate(rows, start=2):
+        name = _text(row.get("元件名称"))
+        model_number = _text(row.get("型号/料号"))
+        category, error = _resolve_import_category(row, indexes)
+        if error:
+            errors.append({
+                "row": row_number,
+                "message": error,
+                "name": name,
+                "model_number": model_number,
+            })
+            continue
+
+        data, field_errors, initial_stock, uid, _datasheet, _image = \
+            component_data(_import_row_fields(row, category), {})
+        if field_errors:
+            errors.append({
+                "row": row_number,
+                "message": _format_import_errors(field_errors),
+                "name": name,
+                "model_number": model_number,
+            })
+            continue
+
+        _create_component_record(user, data, uid, initial_stock)
+        created += 1
+
+    failed = len(errors)
+    return {
+        "total": len(rows),
+        "created": created,
+        "failed": failed,
+        "errors": errors[:MAX_IMPORT_ERRORS],
+        "errors_truncated": failed > MAX_IMPORT_ERRORS,
+    }
+
+
 class RequestBody:
     def __init__(self):
         self.fields = {}
@@ -1330,6 +1793,8 @@ ROUTES = [
     (re.compile(r"^/api/v1/users/superuser/$"), {"POST": "superuser_create"}),
     (re.compile(r"^/api/v1/categories/$"), {"GET": "category_list"}),
     (re.compile(r"^/api/v1/categories/create/$"), {"POST": "category_create"}),
+    (re.compile(r"^/api/v1/categories/bulk-create/$"),
+     {"POST": "category_bulk_create"}),
     (re.compile(r"^/api/v1/categories/(\d+)/$"), {"GET": "category_detail"}),
     (re.compile(r"^/api/v1/categories/(\d+)/edit/$"),
      {"POST": "category_edit", "PUT": "category_edit", "PATCH": "category_edit"}),
@@ -1337,6 +1802,11 @@ ROUTES = [
      {"POST": "category_delete", "DELETE": "category_delete"}),
     (re.compile(r"^/api/v1/components/$"), {"GET": "component_list"}),
     (re.compile(r"^/api/v1/components/create/$"), {"POST": "component_create"}),
+    (re.compile(r"^/api/v1/components/import/template/$"),
+     {"GET": "component_import_template"}),
+    (re.compile(r"^/api/v1/components/import/$"), {"POST": "component_import"}),
+    (re.compile(r"^/api/v1/components/bulk-delete/$"),
+     {"POST": "component_bulk_delete", "DELETE": "component_bulk_delete"}),
     (re.compile(r"^/api/v1/components/uid/([^/]+)/$"), {"GET": "component_by_uid"}),
     (re.compile(r"^/api/v1/components/(\d+)/$"), {"GET": "component_detail"}),
     (re.compile(r"^/api/v1/components/(\d+)/edit/$"),
@@ -1377,11 +1847,15 @@ ENDPOINT_INDEX = {
     "superusers": "/api/v1/users/superuser/",
     "categories": "/api/v1/categories/",
     "category_create": "/api/v1/categories/create/",
+    "category_bulk_create": "/api/v1/categories/bulk-create/",
     "category_detail": "/api/v1/categories/{id}/",
     "category_edit": "/api/v1/categories/{id}/edit/",
     "category_delete": "/api/v1/categories/{id}/delete/",
     "components": "/api/v1/components/",
     "component_create": "/api/v1/components/create/",
+    "component_import": "/api/v1/components/import/",
+    "component_import_template": "/api/v1/components/import/template/",
+    "component_bulk_delete": "/api/v1/components/bulk-delete/",
     "component_detail": "/api/v1/components/{id}/",
     "component_edit": "/api/v1/components/{id}/edit/",
     "component_delete": "/api/v1/components/{id}/delete/",
@@ -1766,20 +2240,16 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(fields.get("name"), str) else ""
         if not name:
             return self.error(400, "品类名称不能为空。", "validation_error")
-        code = (fields.get("code") or "").strip() \
-            if isinstance(fields.get("code"), str) else ""
         parent_id, valid = self.resolve_parent(fields.get("parent"))
         if not valid:
             return self.error(400, "上级品类不存在。", "invalid_parent")
-        if not category_code_available(code):
-            return self.error(400, "品类编码已存在。", "duplicate_code")
         if not category_name_available(name, parent_id):
-            return self.error(400, "品类名称或编码已存在。", "duplicate_category")
+            return self.error(400, "品类名称已存在。", "duplicate_category")
 
         category = {
             "id": _next_id(CATEGORIES),
             "name": name,
-            "code": code,
+            "code": generate_category_code(),
             "parent_id": parent_id,
             "description": fields.get("description") or "",
             "is_active": True,
@@ -1787,9 +2257,40 @@ class Handler(BaseHTTPRequestHandler):
         CATEGORIES.append(category)
         self.send_json(201, category_payload(category))
 
+    def category_bulk_create(self, match, query) -> None:
+        user = self.require_superuser("只有超级用户可以批量新增品类。")
+        if user is None:
+            return
+        fields = self.fields_or_error()
+        if fields is None:
+            return
+
+        parent_id, valid = self.resolve_parent(fields.get("parent"))
+        if not valid:
+            return self.error(400, "上级品类不存在。", "invalid_parent")
+
+        names = fields.get("names") or fields.get("name_list") or []
+        if isinstance(names, str):
+            names = names.splitlines()
+        if not isinstance(names, (list, tuple)) or not any(
+                str(name).strip() if name else "" for name in names):
+            return self.error(400, "请提供 names 数组。", "no_names")
+
+        try:
+            result = bulk_create_categories(parent_id, names)
+        except ValueError as exc:
+            return self.error(400, str(exc), "too_many")
+
+        self.send_json(200, {
+            "total": result["total"],
+            "created": [category_payload(item) for item in result["created"]],
+            "skipped": result["skipped"],
+            "errors": result["errors"],
+        })
+
     def resolve_parent(self, value, category: dict = None):
         """返回 (parent_id, valid)。空值表示顶层。"""
-        if value in (None, "", 0, "0"):
+        if value in (None, "", 0):
             return None, True
         parent_id = _int_or_none(value)
         if parent_id is None:
@@ -1829,7 +2330,6 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         new_name = category["name"]
-        new_code = category["code"]
         new_parent = category["parent_id"]
         new_description = category["description"]
 
@@ -1838,11 +2338,6 @@ class Handler(BaseHTTPRequestHandler):
                 if isinstance(fields.get("name"), str) else ""
             if not new_name:
                 return self.error(400, "品类名称不能为空。", "validation_error")
-        if "code" in fields:
-            new_code = (fields.get("code") or "").strip() \
-                if isinstance(fields.get("code"), str) else ""
-            if not category_code_available(new_code, exclude_id=category["id"]):
-                return self.error(400, "品类编码已存在。", "duplicate_code")
         if "description" in fields:
             new_description = fields.get("description") or ""
         if "parent" in fields:
@@ -1851,13 +2346,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.error(400, "上级品类不存在或会形成循环。", "invalid_parent")
             new_parent = parent_id
 
+        # code 由系统生成，请求中传入也会被忽略（与文档 6.3 一致）
         if not category_name_available(
                 new_name, new_parent, exclude_id=category["id"]):
-            return self.error(400, "品类名称或编码已存在。", "duplicate_category")
+            return self.error(400, "品类名称已存在。", "duplicate_category")
 
         category.update({
             "name": new_name,
-            "code": new_code,
             "parent_id": new_parent,
             "description": new_description,
         })
@@ -1937,57 +2432,88 @@ class Handler(BaseHTTPRequestHandler):
         if errors:
             return self.validation_error(errors)
 
-        now = _now()
-        component = {
-            "id": _next_id(COMPONENTS),
-            "uid": uid,
-            "name": data["name"],
-            "model_number": data["model_number"],
-            "category_id": data["category_id"],
-            "manufacturer": data["manufacturer"],
-            "description": data["description"],
-            "package": data["package"],
-            "mount_type": data["mount_type"],
-            "mount_type_display": MOUNT_TYPE_LABELS[data["mount_type"]],
-            "value": data["value"],
-            "tolerance": data["tolerance"],
-            "voltage_rating": data["voltage_rating"],
-            "power_rating": data["power_rating"],
-            "extra_specs": data["extra_specs"],
-            "stock_quantity": 0,
-            "safety_stock": data["safety_stock"],
-            "unit": data["unit"],
-            "storage_location": data["storage_location"],
-            "batch_number": data["batch_number"],
-            "reference_price": data["reference_price"],
-            "supplier": data["supplier"],
-            "is_active": data["is_active"],
-            "created_by": user["username"],
-            "created_at": now,
-            "updated_at": now,
-            "datasheet": datasheet,
-            "image": image,
-            "records": [],
-        }
-        COMPONENTS.append(component)
-
-        if initial_stock:
-            component["stock_quantity"] = initial_stock
-            component["records"].insert(0, {
-                "id": next_record_id(),
-                "record_type": "IN",
-                "quantity": initial_stock,
-                "quantity_after": initial_stock,
-                "unit_price": component["reference_price"],
-                "batch_number": component["batch_number"],
-                "storage_location": component["storage_location"],
-                "remark": "新增元件初始入库",
-                "operator": user["username"],
-                "created_at": now,
-            })
-
+        component = _create_component_record(
+            user, data, uid, initial_stock, datasheet, image)
         self.send_json(201, component_payload(
             component, self.base_url(), include_records=True))
+
+    def component_import(self, match, query) -> None:
+        user = self.require_superuser("只有超级用户可以批量导入元件。")
+        if user is None:
+            return
+        body = self.parse_body()
+        if body.invalid:
+            return self.error(400, "请求体必须是合法的 JSON 对象。", "invalid_json")
+        uploaded = body.files.get("file")
+        if not uploaded or not uploaded.get("filename"):
+            return self.error(
+                400, "请上传 file 字段（.xlsx/.csv）。", "missing_file")
+        try:
+            result = import_components(uploaded, user)
+        except ImportFileError as exc:
+            return self.error(400, str(exc), "invalid_file")
+        self.send_json(200, result)
+
+    def component_import_template(self, match, query) -> None:
+        user = self.require_superuser("只有超级用户可以下载导入模板。")
+        if user is None:
+            return
+        example = [
+            "贴片电阻 10kΩ", "RC0603-10K", "电阻/贴片电阻", "", "Yageo",
+            "0603", "贴片", "10kΩ", "1%", "50V", "0.1W", "个", 20, 100,
+            "A柜-3层-05格", "B2026", "0.0100", "立创商城", "常用分压电阻",
+            '{"温度系数": "±100ppm"}', "",
+        ]
+        body = build_xlsx(
+            IMPORT_HEADERS, [example], sheet_title="元件导入")
+        self._send_export(
+            IMPORT_TEMPLATE_FILENAME, body, IMPORT_TEMPLATE_FALLBACK)
+
+    def component_bulk_delete(self, match, query) -> None:
+        if self.require_auth() is None:
+            return
+        body = self.parse_body()
+        fields = {} if body.invalid else body.fields
+        raw_ids = fields.get("ids") or fields.get("component_ids") or []
+        if isinstance(raw_ids, (int, str)):
+            raw_ids = [raw_ids]
+
+        ids = []
+        for value in raw_ids if isinstance(raw_ids, (list, tuple)) else []:
+            try:
+                ids.append(int(value))
+            except (TypeError, ValueError):
+                continue
+        if not ids:
+            return self.error(
+                400, "请提供 ids / component_ids 数组。", "no_ids")
+
+        deleted = 0
+        protected = []
+        seen = set()
+        for component_id in ids:
+            if component_id in seen:
+                continue
+            seen.add(component_id)
+            component = find_component(component_id)
+            if component is None:
+                continue
+            if any(item.get("component_id") == component_id
+                   for item in REQUISITIONS):
+                protected.append({
+                    "id": component["id"],
+                    "model_number": component["model_number"],
+                })
+                continue
+            COMPONENTS.remove(component)
+            deleted += 1
+
+        self.send_json(200, {
+            "detail": "已删除 {} 个元件。".format(deleted),
+            "deleted": deleted,
+            "protected": protected,
+            "requested": len(ids),
+        })
 
     def component_detail(self, match, query) -> None:
         if self.require_auth() is None:
@@ -2044,11 +2570,19 @@ class Handler(BaseHTTPRequestHandler):
         component = find_component(int(match.group(1)))
         if component is None:
             return self.error(404, "元件不存在。", "not_found")
-        component["is_active"] = False
-        component["updated_at"] = _now()
+        model_number = component["model_number"]
+        if any(item.get("component_id") == component["id"]
+               for item in REQUISITIONS):
+            return self.error(
+                409,
+                "元件「{}」已被申请单引用，无法删除。".format(model_number),
+                "protected",
+            )
+        COMPONENTS.remove(component)
         self.send_json(200, {
-            "detail": "元件已停用，历史流水已保留。",
-            "component": component_payload(component, self.base_url()),
+            "detail": "元件已从数据库删除。",
+            "id": component["id"],
+            "model_number": model_number,
         })
 
     def component_stock_records(self, match, query) -> None:
@@ -2322,11 +2856,8 @@ class Handler(BaseHTTPRequestHandler):
 
         if action == "approve":
             if kind == "inbound" and not apply_obj["component_id"]:
-                category = next(
-                    (c for c in CATEGORIES
-                     if c["code"] == "TEMP" and c["is_active"]), None)
-                if category is None:
-                    category = first_active_category()
+                # 与后端一致：品类编码由系统生成，取第一个启用品类兜底
+                category = first_active_category()
                 if category is None:
                     return self.error(
                         400, "系统中没有可用品类，无法自动建档，请先在品类管理中创建",
@@ -2744,10 +3275,11 @@ class Handler(BaseHTTPRequestHandler):
         items.sort(key=lambda c: (c["created_at"], c["id"]), reverse=True)
         return items
 
-    def _send_export(self, filename: str, body: bytes) -> None:
+    def _send_export(self, filename: str, body: bytes,
+                     fallback_filename: str = None) -> None:
         disposition = (
             'attachment; filename="{}"; filename*=UTF-8\'\'{}'.format(
-                XLSX_FALLBACK_FILENAME, quote(filename))
+                fallback_filename or XLSX_FALLBACK_FILENAME, quote(filename))
         )
         self.send_bytes(200, body, XLSX_CONTENT_TYPE, {
             "Content-Disposition": disposition,

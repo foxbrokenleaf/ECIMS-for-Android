@@ -11,10 +11,13 @@ import static org.junit.Assert.fail;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import org.fbl.ecims.model.BulkCategoryResult;
+import org.fbl.ecims.model.BulkDeleteResult;
 import org.fbl.ecims.model.Category;
 import org.fbl.ecims.model.CategoryDraft;
 import org.fbl.ecims.model.Component;
 import org.fbl.ecims.model.ComponentDraft;
+import org.fbl.ecims.model.ComponentImportResult;
 import org.fbl.ecims.model.ComponentQuery;
 import org.fbl.ecims.model.Dashboard;
 import org.fbl.ecims.model.LabelPreview;
@@ -39,6 +42,7 @@ import org.junit.Test;
 import java.net.ServerSocket;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -190,6 +194,26 @@ public class ApiClientTest {
             + "\"count\":1,\"page\":1,\"pages\":1,\"page_size\":20,"
             + "\"results\":[" + PRINT_RECORD_JSON + "],"
             + "\"filters\":{},\"statuses\":[{\"value\":\"success\",\"label\":\"打印成功\"}]"
+            + "}";
+
+    private static final String BULK_CATEGORY_JSON = "{"
+            + "\"total\":3,"
+            + "\"created\":[" + CATEGORY_JSON + "],"
+            + "\"skipped\":[\"0805\"],"
+            + "\"errors\":[{\"name\":\"超长名称\",\"message\":\"品类名称不能超过 100 个字符。\"}]"
+            + "}";
+
+    private static final String IMPORT_RESULT_JSON = "{"
+            + "\"total\":2,\"created\":1,\"failed\":1,"
+            + "\"errors\":[{\"row\":3,\"message\":\"品类不存在\","
+            + "\"name\":\"导入失败\",\"model_number\":\"BAD-1\"}],"
+            + "\"errors_truncated\":false"
+            + "}";
+
+    private static final String BULK_DELETE_JSON = "{"
+            + "\"detail\":\"已删除 2 个元件。\",\"deleted\":2,"
+            + "\"protected\":[{\"id\":14,\"model_number\":\"RC0603-10K\"}],"
+            + "\"requested\":3"
             + "}";
 
     private TestHttpServer server;
@@ -522,7 +546,6 @@ public class ApiClientTest {
     public void categoryCreateEditDelete() throws Exception {
         CategoryDraft draft = new CategoryDraft();
         draft.name = "贴片电阻";
-        draft.code = "RES-SMD";
         draft.parentId = 1L;
         server.reply(201, CATEGORY_JSON);
         Category created = client().createCategory(draft);
@@ -530,6 +553,7 @@ public class ApiClientTest {
         JsonObject body = json(lastRequest().body);
         assertEquals("贴片电阻", body.get("name").getAsString());
         assertEquals(1, body.get("parent").getAsInt());
+        assertFalse("品类编码由服务端生成，请求不应再携带", body.has("code"));
         assertEquals(2L, created.id);
 
         draft.name = "贴片电阻（新）";
@@ -748,5 +772,96 @@ public class ApiClientTest {
         assertEquals("打印记录.xlsx", download.filename);
         assertEquals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 download.contentType);
+    }
+
+    // ------------------------------------------------------------------ 批量操作 / 导入
+
+    @Test
+    public void bulkCreateCategoriesParsesResult() throws Exception {
+        server.reply(200, BULK_CATEGORY_JSON);
+        BulkCategoryResult result = client().bulkCreateCategories(1L,
+                Arrays.asList("0603", "0805", "超长名称"));
+
+        assertEquals("/api/v1/categories/bulk-create/", lastRequest().path);
+        JsonObject body = json(lastRequest().body);
+        assertEquals(1, body.get("parent").getAsInt());
+        assertEquals(3, body.getAsJsonArray("names").size());
+        assertEquals("0603", body.getAsJsonArray("names").get(0).getAsString());
+
+        assertEquals(3, result.total);
+        assertEquals(1, result.createdOrEmpty().size());
+        assertEquals("0805", result.skippedOrEmpty().get(0));
+        assertEquals(1, result.errorsOrEmpty().size());
+        assertEquals("超长名称", result.errorsOrEmpty().get(0).name);
+        assertTrue(result.errorsOrEmpty().get(0).message.contains("100"));
+    }
+
+    @Test
+    public void importComponentsUsesMultipartAndParses() throws Exception {
+        server.reply(200, IMPORT_RESULT_JSON);
+        ApiClient.UploadFile file = new ApiClient.UploadFile(
+                new byte[]{1, 2, 3}, "components.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        ComponentImportResult result = client().importComponents(file);
+
+        assertEquals("/api/v1/components/import/", lastRequest().path);
+        assertTrue(lastRequest().header("content-type").startsWith("multipart/form-data"));
+        assertTrue(lastRequest().body.contains("name=\"file\""));
+        assertTrue(lastRequest().body.contains("filename=\"components.xlsx\""));
+
+        assertEquals(2, result.total);
+        assertEquals(1, result.created);
+        assertEquals(1, result.failed);
+        assertFalse(result.errorsTruncated);
+        assertEquals(1, result.errorsOrEmpty().size());
+        assertEquals(3, result.errorsOrEmpty().get(0).row);
+        assertEquals("BAD-1", result.errorsOrEmpty().get(0).modelNumber);
+    }
+
+    @Test
+    public void downloadImportTemplateParsesFilename() throws Exception {
+        byte[] data = new byte[]{0x50, 0x4B, 1, 2};
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("Content-Disposition", "attachment; filename=\"import-template.xlsx\"; "
+                + "filename*=UTF-8''" + URLEncoder.encode("元件导入模板.xlsx", "UTF-8"));
+        server.replyBinary(200, data,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers);
+
+        DownloadResult download = client().downloadImportTemplate();
+
+        assertEquals("/api/v1/components/import/template/", lastRequest().path);
+        assertArrayEquals(data, download.data);
+        assertEquals("元件导入模板.xlsx", download.filename);
+    }
+
+    @Test
+    public void bulkDeleteParsesProtectedComponents() throws Exception {
+        server.reply(200, BULK_DELETE_JSON);
+        BulkDeleteResult result = client().bulkDeleteComponents(Arrays.asList(12L, 13L, 14L));
+
+        assertEquals("/api/v1/components/bulk-delete/", lastRequest().path);
+        JsonObject body = json(lastRequest().body);
+        assertEquals(3, body.getAsJsonArray("ids").size());
+        assertEquals(12, body.getAsJsonArray("ids").get(0).getAsInt());
+
+        assertEquals(2, result.deleted);
+        assertEquals(3, result.requested);
+        assertEquals(1, result.protectedOrEmpty().size());
+        assertEquals(14L, result.protectedOrEmpty().get(0).id);
+        assertEquals("RC0603-10K", result.protectedOrEmpty().get(0).modelNumber);
+    }
+
+    @Test
+    public void componentDeleteReturnsProtectedConflict() {
+        server.reply(409, "{\"detail\":\"元件「RC0603-10K」已被申请单引用，无法删除。\","
+                + "\"code\":\"protected\"}");
+        try {
+            client().deleteComponent(12);
+            fail("应当抛出 ApiException");
+        } catch (ApiException e) {
+            assertEquals(409, e.getHttpStatus());
+            assertEquals("protected", e.getCode());
+            assertTrue(e.userMessage().contains("无法删除"));
+        }
     }
 }

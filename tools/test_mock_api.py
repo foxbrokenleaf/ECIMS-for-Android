@@ -13,9 +13,11 @@
 
 from __future__ import annotations
 
+import csv
 import io
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -34,6 +36,11 @@ TOKEN = "mock-token-1234567890"
 XLSX_CONTENT_TYPE = (
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 )
+
+# 仅复用 mock 的最小 xlsx 生成器来构造 .xlsx 导入用例（不会启动服务）
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import mock_api  # noqa: E402
 
 
 class TestFailure(AssertionError):
@@ -141,6 +148,13 @@ def build_multipart(fields: dict, files: dict):
     return b"".join(chunks), "multipart/form-data; boundary=" + boundary
 
 
+def build_csv(rows) -> bytes:
+    """生成带 UTF-8 BOM 的 CSV，用于覆盖导入的 BOM 处理。"""
+    buffer = io.StringIO()
+    csv.writer(buffer).writerows(rows)
+    return buffer.getvalue().encode("utf-8-sig")
+
+
 def call(test: Tester, method: str, path: str, body=None, **kwargs):
     return test.request(method, path, body, **kwargs)
 
@@ -184,6 +198,11 @@ def run(t: Tester) -> None:
     t.check("索引覆盖用户/申请/标签入口",
            {"dashboard", "users", "requisition_review", "label_print",
             "label_history", "label_export_components"} <= set(endpoints),
+           repr(endpoints))
+    t.check("索引覆盖新增的批量接口",
+           {"category_bulk_create", "component_import",
+            "component_import_template", "component_bulk_delete"}
+           <= set(endpoints),
            repr(endpoints))
 
     expect_error(t, "无 token 访问受保护接口返回 401",
@@ -319,7 +338,10 @@ def run(t: Tester) -> None:
     t.login("mobile")
     expect_error(t, "普通用户 POST /categories/create/ 返回 403",
                  call(t, "POST", "/api/v1/categories/create/", {
-                     "name": "无权限品类", "code": "NO-AUTH"}), 403, "forbidden")
+                     "name": "无权限品类"}), 403, "forbidden")
+    expect_error(t, "普通用户 POST /categories/bulk-create/ 返回 403",
+                 call(t, "POST", "/api/v1/categories/bulk-create/", {
+                     "names": ["无权限子品类"]}), 403, "forbidden")
     t.login("admin")
 
     categories = expect_json(t, "GET /categories/",
@@ -329,34 +351,54 @@ def run(t: Tester) -> None:
     t.check("品类 payload 字段完整",
            {"id", "name", "code", "parent_id", "full_path", "is_active"}
            <= set(categories["results"][0]), repr(categories["results"][0]))
+    t.check("种子品类编码均为 CAT-<32 位大写 HEX>",
+           all(re.match(r"^CAT-[0-9A-F]{32}$", item["code"])
+               for item in categories["results"]),
+           repr([item["code"] for item in categories["results"]]))
 
     category = expect_json(
-        t, "POST /categories/create/",
+        t, "POST /categories/create/（不再传 code）",
         call(t, "POST", "/api/v1/categories/create/", {
-            "name": "测试品类", "code": "TEST-CAT", "parent": 1,
+            "name": "测试品类", "parent": 1,
             "description": "自测创建的品类",
         }), 201)
     category_id = category["id"]
+    category_code = category["code"]
     t.check("新品类 parent/full_path 正确",
            category["parent_id"] == 1
            and category["full_path"] == "电阻/测试品类",
            repr(category))
+    t.check("新品类编码由系统生成",
+           bool(re.match(r"^CAT-[0-9A-F]{32}$", category_code)),
+           repr(category_code))
+    with_code = expect_json(
+        t, "POST /categories/create/（客户端 code 被忽略）",
+        call(t, "POST", "/api/v1/categories/create/", {
+            "name": "测试品类（带 code）", "code": "CLIENT-CODE",
+            "parent": 1}), 201)
+    t.check("客户端传入的 code 被忽略",
+           with_code["code"] != "CLIENT-CODE"
+           and bool(re.match(r"^CAT-[0-9A-F]{32}$", with_code["code"])),
+           repr(with_code["code"]))
 
-    expect_error(t, "重复品类编码返回 duplicate_code",
-                 call(t, "POST", "/api/v1/categories/create/", {
-                     "name": "重复编码品类", "code": "TEST-CAT"}),
-                 400, "duplicate_code")
     expect_error(t, "同上级下品类重名返回 duplicate_category",
                  call(t, "POST", "/api/v1/categories/create/", {
-                     "name": "测试品类", "code": "TEST-CAT-DUP",
-                     "parent": 1}), 400, "duplicate_category")
+                     "name": "测试品类", "parent": 1}), 400,
+                 "duplicate_category")
     expect_error(t, "品类上级不存在返回 invalid_parent",
                  call(t, "POST", "/api/v1/categories/create/", {
-                     "name": "非法上级品类", "code": "TEST-BAD-PARENT",
-                     "parent": 9999}), 400, "invalid_parent")
+                     "name": "非法上级品类", "parent": 9999}), 400,
+                 "invalid_parent")
     expect_error(t, "品类名称为空返回 validation_error",
-                 call(t, "POST", "/api/v1/categories/create/", {
-                     "code": "TEST-NO-NAME"}), 400, "validation_error")
+                 call(t, "POST", "/api/v1/categories/create/", {}),
+                 400, "validation_error")
+
+    toplevel = expect_json(
+        t, "POST /categories/create/（parent 不传 = 顶级）",
+        call(t, "POST", "/api/v1/categories/create/", {
+            "name": "顶级测试品类"}), 201)
+    t.check("不传 parent 创建为顶级品类",
+           toplevel["parent_id"] is None, repr(toplevel))
 
     category = expect_json(
         t, "PATCH /categories/{id}/edit/ 部分字段",
@@ -368,15 +410,25 @@ def run(t: Tester) -> None:
            and category["full_path"] == "电阻/测试品类（新）",
            repr(category))
 
+    category = expect_json(
+        t, "PATCH /categories/{id}/edit/ 传入 code 被忽略",
+        call(t, "PATCH",
+             "/api/v1/categories/{}/edit/".format(category_id),
+             {"code": "MANUAL-CODE"}))
+    t.check("品类编辑忽略 code",
+           category["code"] == category_code, repr(category["code"]))
+
     child = expect_json(
         t, "POST /categories/create/ 创建子品类",
         call(t, "POST", "/api/v1/categories/create/", {
-            "name": "测试子品类", "code": "TEST-CAT-SUB",
-            "parent": category_id}), 201)
+            "name": "测试子品类", "parent": category_id}), 201)
     child_id = child["id"]
     t.check("子品类 full_path 正确",
            child["full_path"] == "电阻/测试品类（新）/测试子品类",
            repr(child))
+    t.check("子品类编码同样由系统生成",
+           bool(re.match(r"^CAT-[0-9A-F]{32}$", child["code"])),
+           repr(child["code"]))
 
     expect_error(t, "把下级设为上级返回 invalid_parent",
                  call(t, "PATCH",
@@ -436,6 +488,63 @@ def run(t: Tester) -> None:
     t.check("DELETE 停用子品类成功",
            deleted_child["category"]["is_active"] is False,
            repr(deleted_child))
+
+    bulk = expect_json(
+        t, "POST /categories/bulk-create/（names 数组）",
+        call(t, "POST", "/api/v1/categories/bulk-create/", {
+            "parent": 1, "names": ["批量0603", "批量0805", "批量0603"]}))
+    t.check("批量新增返回 total/created/skipped/errors",
+           bulk.get("total") == 2 and len(bulk.get("created", [])) == 2
+           and bulk.get("skipped") == [] and bulk.get("errors") == [],
+           repr(bulk))
+    t.check("批量新增品类 parent 与 code 正确",
+           all(item["parent_id"] == 1
+               and re.match(r"^CAT-[0-9A-F]{32}$", item["code"])
+               for item in bulk["created"]), repr(bulk["created"]))
+    bulk_again = expect_json(
+        t, "POST /categories/bulk-create/ 同名跳过",
+        call(t, "POST", "/api/v1/categories/bulk-create/", {
+            "parent": 1, "names": ["批量0805", "批量1206"]}))
+    t.check("同名子品类进入 skipped",
+           bulk_again.get("total") == 2
+           and [item["name"] for item in bulk_again.get("created", [])]
+           == ["批量1206"]
+           and bulk_again.get("skipped") == ["批量0805"],
+           repr(bulk_again))
+
+    bulk_top = expect_json(
+        t, "POST /categories/bulk-create/（name_list 换行字符串）",
+        call(t, "POST", "/api/v1/categories/bulk-create/", {
+            "name_list": "顶级批量A\n顶级批量B\n顶级批量A"}))
+    t.check("name_list 换行字符串可用且 parent 为空=顶级",
+           bulk_top.get("total") == 2
+           and len(bulk_top.get("created", [])) == 2
+           and all(item["parent_id"] is None
+                   for item in bulk_top.get("created", [])),
+           repr(bulk_top))
+
+    bulk_mixed = expect_json(
+        t, "POST /categories/bulk-create/ 超长名称记入 errors",
+        call(t, "POST", "/api/v1/categories/bulk-create/", {
+            "parent": 3, "names": ["批量有效", "x" * 101]}))
+    t.check("超过 100 字符的名称进入 errors",
+           bulk_mixed.get("total") == 2
+           and len(bulk_mixed.get("created", [])) == 1
+           and len(bulk_mixed.get("errors", [])) == 1
+           and bulk_mixed["errors"][0]["name"] == "x" * 101,
+           repr(bulk_mixed))
+
+    expect_error(t, "批量新增未提供名称返回 no_names",
+                 call(t, "POST", "/api/v1/categories/bulk-create/", {
+                     "names": []}), 400, "no_names")
+    expect_error(t, "批量新增 over 200 个返回 too_many",
+                 call(t, "POST", "/api/v1/categories/bulk-create/", {
+                     "names": ["批量{}".format(i) for i in range(201)]}),
+                 400, "too_many")
+    expect_error(t, "批量新增上级不存在返回 invalid_parent",
+                 call(t, "POST", "/api/v1/categories/bulk-create/", {
+                     "parent": 9999, "names": ["子品类"]}),
+                 400, "invalid_parent")
 
     # ---------------------------------------------------------------- 元件
     t.group("元件与库存")
@@ -652,14 +761,95 @@ def run(t: Tester) -> None:
     t.check("不带 has_stock 时可查到零库存元件",
            all_zero["count"] == 1, repr(all_zero))
     deleted = expect_json(
-        t, "POST /components/{id}/delete/ 软删除",
+        t, "POST /components/{id}/delete/ 硬删除",
         call(t, "POST", "/api/v1/components/{}/delete/".format(zero_id)))
-    t.check("停用元件返回 is_active=false",
-           deleted["component"]["is_active"] is False, repr(deleted))
-    listing = expect_json(t, "停用后列表不含该元件",
+    t.check("硬删除返回 {detail,id,model_number}",
+           set(deleted) == {"detail", "id", "model_number"}
+           and deleted["detail"] == "元件已从数据库删除。"
+           and deleted["id"] == zero_id
+           and deleted["model_number"] == "ZERO-STOCK-TEST",
+           repr(deleted))
+    expect_error(t, "硬删除后 GET /components/{id}/ 返回 404",
+                 call(t, "GET", "/api/v1/components/{}/".format(zero_id)),
+                 404, "not_found")
+    listing = expect_json(t, "硬删除后列表不含该元件",
                           call(t, "GET",
                                "/api/v1/components/?q=ZERO-STOCK-TEST"))
-    t.check("停用元件从列表消失", listing["count"] == 0, repr(listing))
+    t.check("删除元件从列表消失", listing["count"] == 0, repr(listing))
+
+    protected_delete = expect_error(
+        t, "删除被申请单引用的元件返回 409 protected",
+        call(t, "POST", "/api/v1/components/12/delete/"), 409, "protected")
+    t.check("protected detail 与文档一致",
+           protected_delete.get("detail")
+           == "元件「RC0603-10K」已被申请单引用，无法删除。",
+           repr(protected_delete))
+    still_there = expect_json(
+        t, "受保护元件仍可访问",
+        call(t, "GET", "/api/v1/components/12/"))
+    t.check("409 后元件未被删除", still_there["id"] == 12, repr(still_there))
+
+    bulk_a = expect_json(
+        t, "创建批量删除测试元件 A",
+        call(t, "POST", "/api/v1/components/create/", {
+            "name": "批量删除A", "model_number": "BULK-DEL-A",
+            "category": 2, "manufacturer": "BulkMfr",
+            "initial_stock": 6}), 201)
+    bulk_b = expect_json(
+        t, "创建批量删除测试元件 B",
+        call(t, "POST", "/api/v1/components/create/", {
+            "name": "批量删除B", "model_number": "BULK-DEL-B",
+            "category": 2, "manufacturer": "BulkMfr"}), 201)
+    bulk_deleted = expect_json(
+        t, "POST /components/bulk-delete/（ids 含受保护元件）",
+        call(t, "POST", "/api/v1/components/bulk-delete/", {
+            "ids": [bulk_a["id"], bulk_b["id"], 12, bulk_a["id"]]}))
+    t.check("批量删除统计 deleted/protected/requested 正确",
+           bulk_deleted.get("deleted") == 2
+           and bulk_deleted.get("requested") == 4
+           and [item["id"] for item in bulk_deleted.get("protected", [])]
+           == [12]
+           and bulk_deleted.get("detail") == "已删除 2 个元件。",
+           repr(bulk_deleted))
+    expect_error(t, "批量删除后元件 A 返回 404",
+                 call(t, "GET", "/api/v1/components/{}/".format(
+                     bulk_a["id"])), 404, "not_found")
+    expect_json(t, "受保护元件 12 未被批量删除",
+                call(t, "GET", "/api/v1/components/12/"))
+
+    expect_error(t, "批量删除未提供 ID 返回 no_ids",
+                 call(t, "POST", "/api/v1/components/bulk-delete/", {}),
+                 400, "no_ids")
+    expect_error(t, "批量删除空数组返回 no_ids",
+                 call(t, "POST", "/api/v1/components/bulk-delete/", {
+                     "component_ids": []}), 400, "no_ids")
+
+    bulk_single = expect_json(
+        t, "创建批量删除测试元件 C",
+        call(t, "POST", "/api/v1/components/create/", {
+            "name": "批量删除C", "model_number": "BULK-DEL-C",
+            "category": 2, "manufacturer": "BulkMfr"}), 201)
+    bulk_single_result = expect_json(
+        t, "DELETE /components/bulk-delete/（单个数字）",
+        call(t, "DELETE", "/api/v1/components/bulk-delete/", {
+            "ids": bulk_single["id"]}))
+    t.check("DELETE 方法 + 单个数字删除成功",
+           bulk_single_result.get("deleted") == 1
+           and bulk_single_result.get("requested") == 1,
+           repr(bulk_single_result))
+
+    bulk_alias = expect_json(
+        t, "创建批量删除测试元件 D",
+        call(t, "POST", "/api/v1/components/create/", {
+            "name": "批量删除D", "model_number": "BULK-DEL-D",
+            "category": 2, "manufacturer": "BulkMfr"}), 201)
+    bulk_alias_result = expect_json(
+        t, "POST /components/bulk-delete/（component_ids 别名）",
+        call(t, "POST", "/api/v1/components/bulk-delete/", {
+            "component_ids": [bulk_alias["id"]]}))
+    t.check("component_ids 别名可用",
+           bulk_alias_result.get("deleted") == 1,
+           repr(bulk_alias_result))
 
     expect_error(t, "不存在的元件返回 404",
                  call(t, "GET", "/api/v1/components/999999/"),
@@ -667,6 +857,210 @@ def run(t: Tester) -> None:
     expect_error(t, "非法 UID 返回 400 invalid_uid",
                  call(t, "GET", "/api/v1/components/uid/not-a-uuid/"),
                  400, "invalid_uid")
+
+    # ---------------------------------------------------------------- 导入
+    t.group("元件批量导入 / 导入模板")
+    headers = mock_api.IMPORT_HEADERS
+
+    def make_row(**values):
+        # kwargs 不能带 "/"，这里把「型号料号」还原成表头「型号/料号」
+        if "型号料号" in values:
+            values["型号/料号"] = values.pop("型号料号")
+        return [values.get(header, "") for header in headers]
+
+    t.login("mobile")
+    expect_error(t, "普通用户 POST /components/import/ 返回 403",
+                 call(t, "POST", "/api/v1/components/import/",
+                      fields={"note": "无权限"}),
+                 403, "forbidden")
+    expect_error(t, "普通用户 GET /components/import/template/ 返回 403",
+                 call(t, "GET", "/api/v1/components/import/template/"),
+                 403, "forbidden")
+    t.login("admin")
+
+    expect_error(t, "批量导入未上传文件返回 missing_file",
+                 call(t, "POST", "/api/v1/components/import/",
+                      fields={"note": "没有文件"}),
+                 400, "missing_file")
+    expect_error(t, "批量导入不支持的扩展名返回 invalid_file",
+                 call(t, "POST", "/api/v1/components/import/",
+                      files={"file": ("bad.txt", "text/plain", b"a,b\n1,2")}),
+                 400, "invalid_file")
+    expect_error(t, "批量导入缺少必需表头返回 invalid_file",
+                 call(t, "POST", "/api/v1/components/import/",
+                      files={"file": (
+                          "bad.csv", "text/csv",
+                          build_csv([["foo", "bar"], ["1", "2"]]))}),
+                 400, "invalid_file")
+    expect_error(t, "批量导入没有数据行返回 invalid_file",
+                 call(t, "POST", "/api/v1/components/import/",
+                      files={"file": (
+                          "empty.csv", "text/csv", build_csv([headers]))}),
+                 400, "invalid_file")
+    many_rows = [headers] + [
+        make_row(元件名称="超限{}".format(i), 型号料号="IMP-LIMIT-{}".format(i),
+                 品类="电阻")
+        for i in range(1001)
+    ]
+    expect_error(t, "批量导入超过 1000 行返回 invalid_file",
+                 call(t, "POST", "/api/v1/components/import/",
+                      files={"file": (
+                          "many.csv", "text/csv", build_csv(many_rows))}),
+                 400, "invalid_file")
+
+    seed_uid = call(t, "GET", "/api/v1/components/12/")[2]["uid"]
+    cat4_code = next(item["code"] for item in categories["results"]
+                     if item["id"] == 4)
+    csv_rows = [
+        headers,
+        make_row(
+            元件名称="导入电阻A", 型号料号="IMP-RES-001",
+            品类="电阻/贴片电阻", 制造商="ImportMfr", 单位="个",
+            安全库存=5, 初始库存=12, 参考单价="0.0200",
+            扩展参数='{"温度系数": "±50ppm"}'),
+        make_row(
+            元件名称="重复型号", 型号料号="IMP-RES-001",
+            品类="电阻/贴片电阻", 制造商="ImportMfr"),
+        make_row(
+            元件名称="UID重复", 型号料号="IMP-UID-DUP",
+            品类="电阻", UID=seed_uid),
+        make_row(
+            元件名称="品类不存在", 型号料号="IMP-BAD-CAT",
+            品类="不存在的品类"),
+        make_row(型号料号="IMP-NO-NAME", 品类="电阻"),
+        make_row(
+            元件名称="导入电容B", 型号料号="IMP-CAP-002",
+            品类编码=cat4_code),
+    ]
+    imported = expect_json(
+        t, "POST /components/import/（multipart CSV + BOM）",
+        call(t, "POST", "/api/v1/components/import/",
+             files={"file": (
+                 "components.csv", "text/csv", build_csv(csv_rows))}),
+        200)
+    t.check("CSV 导入返回 total/created/failed/errors",
+           imported.get("total") == 6
+           and imported.get("created") == 2
+           and imported.get("failed") == 4
+           and len(imported.get("errors", [])) == 4
+           and imported.get("errors_truncated") is False,
+           repr(imported))
+    t.check("导入失败行号从 2 开始且按行独立",
+           [item["row"] for item in imported["errors"]] == [3, 4, 5, 6],
+           repr(imported["errors"]))
+    dup_error = imported["errors"][0]
+    t.check("型号+制造商重复记入 errors",
+           dup_error["model_number"] == "IMP-RES-001"
+           and "已存在" in dup_error["message"], repr(dup_error))
+    t.check("UID 重复返回字段级错误",
+           "唯一标识符ID" in imported["errors"][1]["message"],
+           repr(imported["errors"][1]))
+    t.check("品类不存在返回文档示例提示",
+           imported["errors"][2]["message"]
+           == "品类「不存在的品类」不存在（若名称不唯一，请填写完整路径）",
+           repr(imported["errors"][2]))
+    t.check("缺少名称返回字段级错误",
+           "元件名称" in imported["errors"][3]["message"],
+           repr(imported["errors"][3]))
+
+    imported_a = expect_json(
+        t, "GET /components/?q=IMP-RES-001 查导入结果",
+        call(t, "GET", "/api/v1/components/?q=IMP-RES-001"))
+    row_a = next((item for item in imported_a["results"]
+                  if item["model_number"] == "IMP-RES-001"), None)
+    t.check("导入行字段与初始库存正确",
+           imported_a["count"] == 1 and row_a is not None
+           and row_a["stock_quantity"] == 12
+           and row_a["category"]["id"] == 2
+           and row_a["manufacturer"] == "ImportMfr"
+           and row_a["extra_specs"].get("温度系数") == "±50ppm",
+           repr(row_a))
+    imported_a_detail = expect_json(
+        t, "导入元件生成入库流水",
+        call(t, "GET", "/api/v1/components/{}/".format(row_a["id"])))
+    record_in = (imported_a_detail.get("stock_records") or [None])[0]
+    t.check("初始库存 > 0 生成 IN 流水",
+           record_in is not None and record_in["record_type"] == "IN"
+           and record_in["quantity"] == 12
+           and record_in["quantity_after"] == 12
+           and record_in["remark"] == "新增元件初始入库",
+           repr(record_in))
+
+    imported_b = expect_json(
+        t, "GET /components/?q=IMP-CAP-002 按品类编码导入",
+        call(t, "GET", "/api/v1/components/?q=IMP-CAP-002"))
+    t.check("品类编码列可解析且库存为 0",
+           imported_b["count"] == 1
+           and imported_b["results"][0]["category"]["id"] == 4
+           and imported_b["results"][0]["stock_quantity"] == 0,
+           repr(imported_b["results"][:1]))
+
+    bad_rows = [headers] + [
+        make_row(
+            元件名称="错误行{}".format(i),
+            型号料号="IMP-BAD-{}".format(i), 品类="不存在的品类")
+        for i in range(51)
+    ]
+    truncated = expect_json(
+        t, "CSV 导入 51 条失败时截断 errors",
+        call(t, "POST", "/api/v1/components/import/",
+             files={"file": (
+                 "bad-rows.csv", "text/csv", build_csv(bad_rows))}),
+        200)
+    t.check("错误最多返回 50 条且 errors_truncated=true",
+           truncated.get("total") == 51
+           and truncated.get("created") == 0
+           and truncated.get("failed") == 51
+           and len(truncated.get("errors", [])) == 50
+           and truncated.get("errors_truncated") is True,
+           repr({k: truncated.get(k) for k in
+                 ("total", "created", "failed", "errors_truncated")}))
+
+    xlsx_body = mock_api.build_xlsx(headers, [
+        make_row(
+            元件名称="XLSX导入元件", 型号料号="IMP-XLSX-001",
+            品类="电容", 制造商="XlsxMfr", 初始库存=3),
+    ], sheet_title="元件导入")
+    xlsx_imported = expect_json(
+        t, "POST /components/import/（最小 xlsx 解析）",
+        call(t, "POST", "/api/v1/components/import/",
+             files={"file": ("components.xlsx", XLSX_CONTENT_TYPE,
+                             xlsx_body)}),
+        200)
+    t.check("xlsx 导入成功 1 行",
+           xlsx_imported.get("total") == 1
+           and xlsx_imported.get("created") == 1
+           and xlsx_imported.get("failed") == 0,
+           repr(xlsx_imported))
+    xlsx_component = expect_json(
+        t, "GET /components/?q=IMP-XLSX-001 查 xlsx 导入结果",
+        call(t, "GET", "/api/v1/components/?q=IMP-XLSX-001"))
+    t.check("xlsx 导入行的库存与品类正确",
+           xlsx_component["count"] == 1
+           and xlsx_component["results"][0]["stock_quantity"] == 3
+           and xlsx_component["results"][0]["category"]["id"] == 3,
+           repr(xlsx_component["results"][:1]))
+
+    status, template_headers, template_body = call(
+        t, "GET", "/api/v1/components/import/template/", raw=True)
+    disposition = header(template_headers, "Content-Disposition") or ""
+    t.check("导入模板返回 xlsx 头与中文文件名",
+           status == 200
+           and header(template_headers, "Content-Type") == XLSX_CONTENT_TYPE
+           and 'filename="components-import-template.xlsx"' in disposition
+           and "filename*=UTF-8''" in disposition
+           and unquote(disposition.split("filename*=UTF-8''", 1)[1])
+           .startswith("元件批量导入模板"),
+           "HTTP {} Content-Type={} Disposition={}".format(
+               status, header(template_headers, "Content-Type"), disposition))
+    t.check("导入模板是合法 xlsx(zip)", template_body[:2] == b"PK",
+           repr(template_body[:8]))
+    with zipfile.ZipFile(io.BytesIO(template_body)) as archive:
+        sheet_xml = archive.read("xl/worksheets/sheet1.xml").decode("utf-8")
+    t.check("导入模板包含完整表头行",
+           "元件名称" in sheet_xml and "型号/料号" in sheet_xml
+           and "品类编码" in sheet_xml and "UID" in sheet_xml,
+           sheet_xml[:300])
 
     # ---------------------------------------------------------------- 申请单
     t.group("申请单")
@@ -838,10 +1232,10 @@ def run(t: Tester) -> None:
     auto_component = expect_json(
         t, "GET /components/?q=TSSOP20 查自动建档元件",
         call(t, "GET", "/api/v1/components/?q=TSSOP20"))
-    t.check("自动建档元件库存=10 且归入首个启用品类",
+    t.check("自动建档元件库存=10 且归入首个启用品类（按 id）",
            auto_component["count"] >= 1
            and auto_component["results"][0]["stock_quantity"] == 10
-           and auto_component["results"][0]["category"]["id"] == 3,
+           and auto_component["results"][0]["category"]["id"] == 1,
            repr(auto_component["results"][:1]))
 
     t.login("mobile")
@@ -1329,7 +1723,8 @@ def main() -> int:
     print("  监听地址：http://127.0.0.1:{}".format(port))
     print("  断言数量：{} 项，通过 {} 项，失败 {} 项".format(
         tester.total, tester.passed, tester.total - tester.passed))
-    print("  覆盖范围：登录/概览/用户、品类、元件与库存、申请单、")
+    print("  覆盖范围：登录/概览/用户、品类（含批量新增）、")
+    print("            元件与库存（含批量导入/批量删除/硬删除）、申请单、")
     print("            标签模板/预览/打印/历史/导出、权限与错误格式")
     if failure is None:
         print("  结果：PASS（0 失败）")

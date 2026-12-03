@@ -4,7 +4,7 @@ ECIMS（电子元件库存管理）的 Android 客户端，按
 [`ECIMS-移动端API文档.md`](../Django_ECIMS/ECIMS-移动端API文档.md)（v1，2026-12-03 版）实现，
 覆盖网页端的查询、维护、申请审批、标签打印与 Excel 导出。
 
-- 包名：`org.fbl.ecims` · minSdk 24（Android 7.0）· targetSdk / compileSdk 34 · v1.1
+- 包名：`org.fbl.ecims` · minSdk 24（Android 7.0）· targetSdk / compileSdk 34 · v1.2
 - 语言：Java + View Binding + Material 3（DayNight）
 - 依赖很少：AppCompat / Material / RecyclerView / SwipeRefreshLayout / Gson /
   [zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded)（扫码）
@@ -21,8 +21,9 @@ ECIMS（电子元件库存管理）的 Android 客户端，按
 | 元件查询 | 关键字防抖搜索（名称/型号/参数/制造商/封装/UUID）、品类树、安装方式、低库存、有库存、分页、下拉刷新、弱网缓存 | `GET /components/` `GET /components/{id}/` `GET /components/uid/{uid}/` |
 | 扫码 | 二维码 → UID 精确查询；能从整条 URL 提取 UUID；非 UUID 转关键字搜索 | `GET /components/uid/{uid}/` |
 | 库存 | 流水（分页 + 明细）、入库/出库/盘点/退料；库存不足弹窗提示并刷新 | `GET /components/{id}/stock-records/` `POST /components/{id}/stock/` |
-| 元件维护 | 新增（超管）/ 编辑 / 停用；完整字段、扩展参数 JSON、数据手册与图片附件（multipart）、初始入库 | `POST /components/create/` `POST /components/{id}/edit/` `POST /components/{id}/delete/` |
-| 品类维护 | 全部品类列表、新增（超管）/ 编辑 / 停用；上级品类选择（排除自身与子孙） | `GET /categories/` `POST /categories/create/` `…/edit/` `…/delete/` |
+| 元件维护 | 新增（超管）/ 编辑 / 删除（直接删除并级联流水，被申请单引用时提示 409 protected）；完整字段、扩展参数 JSON、数据手册与图片附件（multipart）、初始入库 | `POST /components/create/` `POST /components/{id}/edit/` `POST /components/{id}/delete/` |
+| 批量维护 | 长按元件进入多选 → 批量删除（展示 protected 列表）；超管可批量导入 xlsx/csv（含结果与失败行明细）并下载导入模板 | `POST /components/bulk-delete/` `POST /components/import/` `GET /components/import/template/` |
+| 品类维护 | 全部品类列表、新增（超管）/ 编辑 / 停用、批量新增子品类（按行输入，展示新增/跳过/失败）；编码由服务端生成、只读展示；上级品类选择（排除自身与子孙） | `GET /categories/` `POST /categories/create/` `POST /categories/bulk-create/` `…/edit/` `…/delete/` |
 | 申请单 | 入库/使用/报损三种申请：类型 + 状态筛选、分页、详情、新建、取消、审批（通过/驳回 + 备注） | `GET/POST /requisitions/{kind}/`、`…/cancel/`、`…/review/` |
 | 标签打印 | 选择模板/份数/打印机提交打印；按真实版面绘制标签预览；打印结果回显 | `GET /labels/printers/` `GET /labels/templates/` `POST /labels/print/` `GET /components/{id}/label-preview/` |
 | 打印记录 | 分页 + 关键字 + 状态筛选、记录明细、导出打印记录/元件清单 xlsx（带 token 下载，FileProvider 打开） | `GET /labels/history/` `GET /labels/history/export/` `GET /labels/export/components/` |
@@ -33,7 +34,9 @@ ECIMS（电子元件库存管理）的 Android 客户端，按
 
 - 搜索框 350ms 防抖；列表/申请/打印记录均支持滚动分页与下拉刷新；
 - 入库、出库、退料只能填正数，盘点可正可负（与后端 `StockAdjustForm` 一致）；
-- 申请审批通过后按后端规则同步库存；列表 → 详情 → 返回时自动同步最新库存/移除已停用元件；
+- 申请审批通过后按后端规则同步库存；列表 → 详情 → 返回时自动同步最新库存/移除已删除元件；
+- 长按元件卡片进入多选模式（顶部显示已选数量），批量删除结果会列出因申请单引用而保留的型号；
+- 批量新增子品类按行输入，成功/跳过/失败的明细在结果弹窗里展示；有库存的元件才展示「有库存」筛选；
 - 打印记录导出使用 `Content-Disposition` 里的中文文件名，保存到应用私有 `exports/` 后交给 WPS/Excel；
 - 低库存、已停用、申请状态、打印成功/失败都有明确颜色标记；UID 可复制。
 
@@ -78,7 +81,8 @@ $env:JAVA_HOME = "F:\Software\Develop\Environment\Java\jdk21"
 
 ### 2.4 没有后端时：内置 mock 服务
 
-`tools/mock_api.py` 用纯标准库实现了文档第 4 章全部 v1 接口（内存数据、权限、库存联动）：
+`tools/mock_api.py` 用纯标准库实现了文档第 4 章全部 v1 接口（内存数据、权限、库存联动、
+批量新增品类、批量导入/删除、Excel 导出）：
 
 ```powershell
 python tools\mock_api.py --port 8008
@@ -141,11 +145,11 @@ app/src/main/java/org/fbl/ecims/
 
 ## 4. 测试与验证
 
-`app/src/test/java/` 下 43 个 JVM 单测（无需模拟器）：
+`app/src/test/java/` 下 48 个 JVM 单测（无需模拟器）：
 
 | 测试 | 覆盖 |
 | --- | --- |
-| `ApiClientTest`（24） | 登录/部件/流水/出入库；dashboard、用户列表与创建；品类增改停；元件增改停（JSON + multipart 附件）；申请列表/提交/取消/审批（含三种 kind 请求体）；打印机/模板/预览；打印提交/记录；Excel 下载（文件名解析）；401/404/`insufficient_stock`/`validation_error`/`invalid_uid`/断网 |
+| `ApiClientTest`（29） | 登录/部件/流水/出入库；dashboard、用户列表与创建；品类增改停与批量新增（编码不由客户端传）；元件增改停（JSON + multipart 附件，409 protected）、批量删除（protected 列表）、批量导入（multipart）与导入模板下载；申请列表/提交/取消/审批（三种 kind）；打印机/模板/预览；打印提交/记录；Excel 下载（文件名解析）；401/404/`insufficient_stock`/`validation_error`/`invalid_uid`/断网 |
 | `StockMovementTest` | 出入库正负、零值、单价格式与请求体 |
 | `ServerUrlsTest` | 地址规范化（补协议、去尾斜杠、去 `/api/v1`、拒绝非法协议） |
 | `ScanPayloadTest` | 纯 UUID、URL 中提取 UUID、大小写、非 UUID 转关键字 |
@@ -153,11 +157,12 @@ app/src/main/java/org/fbl/ecims/
 
 其他验证：
 
-- `tools/test_mock_api.py`：336 项断言覆盖文档第 4 章全部接口（权限、错误码、库存联动、multipart、导出头），0 失败；
+- `tools/test_mock_api.py`：**410 项断言**覆盖文档第 4 章全部接口（权限、错误码、库存联动、multipart、
+  导入/批量删除、导出头），全部通过；
 - Pixel 5 / Android 11 模拟器 + mock 实机走通：自动登录 → 列表（有库存筛选）→ 申请单列表 →
-  审批通过（库存写回）→ 元件详情（静默同步库存 55）→ 打印标签（模板/打印机/结果）→
-  标签预览 → 用户列表 → 品类管理与编辑 → 新增元件表单 → 打印记录与 Excel 导出
-  （FileProvider 拉起查看器，中文文件名）。
+  审批通过（库存写回）→ 元件详情（静默同步库存）→ 打印标签 → 标签预览 → 用户列表 →
+  品类管理与批量新增 → 长按多选批量删除（展示 protected）→ 新增元件表单 →
+  打印记录与 Excel 导出（FileProvider 拉起查看器，中文文件名）。
 
 ---
 
@@ -177,6 +182,8 @@ app/src/main/java/org/fbl/ecims/
 - **标签模板的增删改**（`/labels/templates/create|edit|toggle`）未做 UI：移动端只选择模板打印，
   模板维护建议在网页端完成；
 - **品类详情页**（`/categories/{id}/` 的子品类与元件列表）未单独展示，品类管理只做列表与增改停；
+- 品类编码由服务端生成，App 里只读展示（不可编辑），符合最新接口约定；
 - 品类接口不返回 `description`，编辑品类时描述无法预填，留空保存会清空原描述（弹窗已提示）；
 - 元件附件只能上传/替换，服务端接口无法删除已有附件；
+- 批量导入的文件解析在服务端完成（真后端支持 xlsx/csv）；mock 对 xlsx 的支持以其自测说明为准；
 - 扫码需要真机或带摄像头模拟器验证。
