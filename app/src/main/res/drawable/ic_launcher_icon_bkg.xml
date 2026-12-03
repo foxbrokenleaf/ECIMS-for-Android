@@ -1,0 +1,41 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 深色渐变底 -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#070B14"
+                android:centerColor="#12203A"
+                android:endColor="#070B14" />
+        </shape>
+    </item>
+
+    <!-- 顶部径向光晕 -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.5"
+                android:centerY="0.2"
+                android:gradientRadius="320dp"
+                android:startColor="#223A6B"
+                android:endColor="#00000000" />
+        </shape>
+    </item>
+
+    <!-- 居中 CPU 水印 -->
+    <item
+        android:drawable="@drawable/ic_launcher_icon"
+        android:gravity="center" />
+
+    <!-- 细边框 -->
+    <item>
+        <shape android:shape="rectangle">
+            <stroke
+                android:width="1dp"
+                android:color="#1FFFFFFF" />
+        </shape>
+    </item>
+
+</layer-list>
