@@ -8,14 +8,28 @@ import com.google.gson.JsonSyntaxException;
 import com.google.gson.reflect.TypeToken;
 
 import org.fbl.ecims.model.Category;
+import org.fbl.ecims.model.CategoryDraft;
 import org.fbl.ecims.model.CategoryList;
 import org.fbl.ecims.model.Component;
+import org.fbl.ecims.model.ComponentDraft;
 import org.fbl.ecims.model.ComponentQuery;
+import org.fbl.ecims.model.Dashboard;
+import org.fbl.ecims.model.LabelPreview;
+import org.fbl.ecims.model.LabelTemplate;
 import org.fbl.ecims.model.LoginResult;
 import org.fbl.ecims.model.Page;
+import org.fbl.ecims.model.PrintRecord;
+import org.fbl.ecims.model.PrintRequest;
+import org.fbl.ecims.model.PrintResult;
+import org.fbl.ecims.model.PrinterSet;
+import org.fbl.ecims.model.Requisition;
+import org.fbl.ecims.model.RequisitionDraft;
+import org.fbl.ecims.model.RequisitionPage;
+import org.fbl.ecims.model.RequisitionResponse;
 import org.fbl.ecims.model.StockMovement;
 import org.fbl.ecims.model.StockRecord;
 import org.fbl.ecims.model.StockResult;
+import org.fbl.ecims.model.TemplateList;
 import org.fbl.ecims.model.User;
 
 import java.io.ByteArrayOutputStream;
@@ -28,12 +42,14 @@ import java.net.ConnectException;
 import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
 import java.net.URL;
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import javax.net.ssl.SSLException;
@@ -42,7 +58,7 @@ import javax.net.ssl.SSLException;
  * ECIMS v1 API 客户端。
  *
  * <p>只依赖 JDK 与 Gson（不依赖任何 Android 类），因此可以在 JVM 单元测试里
- * 用本地 HttpServer 完整验证请求/响应行为。协议细节见
+ * 用本地 HTTP 服务完整验证请求/响应行为。协议细节见
  * {@code ECIMS-移动端API文档.md}。
  */
 public final class ApiClient {
@@ -92,6 +108,35 @@ public final class ApiClient {
         return get("/auth/me/", null, User.class, true);
     }
 
+    // ------------------------------------------------------------------ 概览 / 用户
+
+    public Dashboard dashboard() throws ApiException {
+        return get("/dashboard/", null, Dashboard.class, true);
+    }
+
+    public Page<User> users(int page, int pageSize) throws ApiException {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("page", String.valueOf(Math.max(1, page)));
+        params.put("page_size", String.valueOf(clampPageSize(pageSize)));
+        JsonObject root = execute("GET", "/users/", params, null, true);
+        return toPage(root, User.class);
+    }
+
+    /**
+     * 创建用户；{@code superuser=true} 时走 {@code /users/superuser/}，否则走 {@code /users/}。
+     */
+    public User createUser(String username, String password, String email, boolean superuser)
+            throws ApiException {
+        JsonObject body = new JsonObject();
+        body.addProperty("username", username);
+        body.addProperty("password", password);
+        if (email != null && !email.trim().isEmpty()) {
+            body.addProperty("email", email.trim());
+        }
+        String path = superuser ? "/users/superuser/" : "/users/";
+        return post(path, body, User.class, true);
+    }
+
     // ------------------------------------------------------------------ 品类
 
     public List<Category> categories(String keyword) throws ApiException {
@@ -101,6 +146,23 @@ public final class ApiClient {
         }
         CategoryList list = get("/categories/", params, CategoryList.class, true);
         return list == null ? new ArrayList<>() : list.resultsOrEmpty();
+    }
+
+    /** 品类详情：额外带子品类与最近 20 个元件。 */
+    public Category category(long id) throws ApiException {
+        return get("/categories/" + id + "/", null, Category.class, true);
+    }
+
+    public Category createCategory(CategoryDraft draft) throws ApiException {
+        return post("/categories/create/", draft.toJson(), Category.class, true);
+    }
+
+    public Category editCategory(long id, CategoryDraft draft) throws ApiException {
+        return post("/categories/" + id + "/edit/", draft.toJson(), Category.class, true);
+    }
+
+    public void deleteCategory(long id) throws ApiException {
+        post("/categories/" + id + "/delete/", new JsonObject(), JsonObject.class, true);
     }
 
     // ------------------------------------------------------------------ 元件
@@ -118,6 +180,42 @@ public final class ApiClient {
     public Component componentByUid(String uid) throws ApiException {
         String value = uid == null ? "" : uid.trim();
         return get("/components/uid/" + encodePathSegment(value) + "/", null, Component.class, true);
+    }
+
+    public Component createComponent(ComponentDraft draft) throws ApiException {
+        if (draft.hasFiles()) {
+            Map<String, UploadFile> files = new LinkedHashMap<>();
+            if (draft.datasheet != null) {
+                files.put("datasheet", new UploadFile(
+                        draft.datasheet, draft.datasheetName, draft.datasheetMime));
+            }
+            if (draft.image != null) {
+                files.put("image", new UploadFile(draft.image, draft.imageName, draft.imageMime));
+            }
+            return postMultipart("/components/create/", draft.toFormFields(true),
+                    files, Component.class);
+        }
+        return post("/components/create/", draft.toJson(true), Component.class, true);
+    }
+
+    public Component editComponent(long id, ComponentDraft draft) throws ApiException {
+        String path = "/components/" + id + "/edit/";
+        if (draft.hasFiles()) {
+            Map<String, UploadFile> files = new LinkedHashMap<>();
+            if (draft.datasheet != null) {
+                files.put("datasheet", new UploadFile(
+                        draft.datasheet, draft.datasheetName, draft.datasheetMime));
+            }
+            if (draft.image != null) {
+                files.put("image", new UploadFile(draft.image, draft.imageName, draft.imageMime));
+            }
+            return postMultipart(path, draft.toFormFields(false), files, Component.class);
+        }
+        return post(path, draft.toJson(false), Component.class, true);
+    }
+
+    public void deleteComponent(long id) throws ApiException {
+        post("/components/" + id + "/delete/", new JsonObject(), JsonObject.class, true);
     }
 
     // ------------------------------------------------------------------ 库存
@@ -141,11 +239,168 @@ public final class ApiClient {
                 movement.toJson(), StockResult.class, true);
     }
 
+    // ------------------------------------------------------------------ 申请单
+
+    public RequisitionPage requisitions(String kind, String statusFilter, int page, int pageSize)
+            throws ApiException {
+        Map<String, String> params = new LinkedHashMap<>();
+        if (statusFilter != null && !statusFilter.isEmpty()) {
+            params.put("status", statusFilter);
+        }
+        params.put("page", String.valueOf(Math.max(1, page)));
+        params.put("page_size", String.valueOf(clampPageSize(pageSize)));
+        JsonObject root = execute("GET", "/requisitions/" + kind + "/", params, null, true);
+        RequisitionPage result = gson.fromJson(root, RequisitionPage.class);
+        return result == null ? new RequisitionPage() : result;
+    }
+
+    public Requisition requisition(String kind, long id) throws ApiException {
+        return get("/requisitions/" + kind + "/" + id + "/", null, Requisition.class, true);
+    }
+
+    public Requisition createRequisition(String kind, RequisitionDraft draft) throws ApiException {
+        return post("/requisitions/" + kind + "/", draft.toJson(kind),
+                Requisition.class, true);
+    }
+
+    public Requisition cancelRequisition(String kind, long id) throws ApiException {
+        RequisitionResponse response = post(
+                "/requisitions/" + kind + "/" + id + "/cancel/",
+                new JsonObject(), RequisitionResponse.class, true);
+        return response == null ? null : response.apply;
+    }
+
+    public Requisition reviewRequisition(String kind, long id, boolean approve, String note)
+            throws ApiException {
+        JsonObject body = new JsonObject();
+        body.addProperty("action", approve ? "approve" : "reject");
+        if (note != null && !note.trim().isEmpty()) {
+            body.addProperty("review_note", note.trim());
+        }
+        RequisitionResponse response = post(
+                "/requisitions/" + kind + "/" + id + "/review/",
+                body, RequisitionResponse.class, true);
+        return response == null ? null : response.apply;
+    }
+
+    // ------------------------------------------------------------------ 标签
+
+    public PrinterSet printers() throws ApiException {
+        return get("/labels/printers/", null, PrinterSet.class, true);
+    }
+
+    public List<LabelTemplate> labelTemplates(boolean activeOnly) throws ApiException {
+        Map<String, String> params = new LinkedHashMap<>();
+        if (activeOnly) {
+            params.put("active", "1");
+        }
+        TemplateList list = get("/labels/templates/", params, TemplateList.class, true);
+        return list == null ? new ArrayList<>() : list.resultsOrEmpty();
+    }
+
+    public LabelTemplate labelTemplate(long id) throws ApiException {
+        return get("/labels/templates/" + id + "/", null, LabelTemplate.class, true);
+    }
+
+    public LabelPreview labelPreview(long componentId, Long templateId) throws ApiException {
+        Map<String, String> params = new LinkedHashMap<>();
+        if (templateId != null) {
+            params.put("template", String.valueOf(templateId));
+        }
+        return get("/components/" + componentId + "/label-preview/", params,
+                LabelPreview.class, true);
+    }
+
+    public PrintResult printLabels(PrintRequest request) throws ApiException {
+        return post("/labels/print/", request.toJson(), PrintResult.class, true);
+    }
+
+    public Page<PrintRecord> printHistory(String keyword, String statusFilter,
+                                          int page, int pageSize) throws ApiException {
+        Map<String, String> params = new LinkedHashMap<>();
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            params.put("q", keyword.trim());
+        }
+        if (statusFilter != null && !statusFilter.isEmpty()) {
+            params.put("status", statusFilter);
+        }
+        params.put("page", String.valueOf(Math.max(1, page)));
+        params.put("page_size", String.valueOf(clampPageSize(pageSize)));
+        JsonObject root = execute("GET", "/labels/history/", params, null, true);
+        return toPage(root, PrintRecord.class);
+    }
+
+    /** 下载 Excel 等二进制响应（自动带 token，并解析 Content-Disposition 文件名）。 */
+    public DownloadResult download(String path, Map<String, String> params) throws ApiException {
+        HttpURLConnection connection = null;
+        try {
+            connection = open("GET", path, params, true);
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                throw parseError(status, readFully(connection.getErrorStream()));
+            }
+            byte[] data = readBytes(connection.getInputStream());
+            String contentType = connection.getContentType();
+            String filename = parseFilename(connection.getHeaderField("Content-Disposition"));
+            return new DownloadResult(data, filename, contentType);
+        } catch (IOException e) {
+            throw ApiException.network(describeNetworkError(e));
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
     public static int clampPageSize(int pageSize) {
         return Math.max(1, Math.min(pageSize, MAX_PAGE_SIZE));
     }
 
+    private static String parseFilename(String contentDisposition) {
+        if (contentDisposition == null) {
+            return null;
+        }
+        String value = contentDisposition;
+        int encodedIndex = value.indexOf("filename*=UTF-8''");
+        if (encodedIndex >= 0) {
+            String encoded = value.substring(encodedIndex + "filename*=UTF-8''".length());
+            int semicolon = encoded.indexOf(';');
+            if (semicolon >= 0) {
+                encoded = encoded.substring(0, semicolon);
+            }
+            try {
+                String decoded = URLDecoder.decode(encoded.trim(), "UTF-8");
+                if (!decoded.isEmpty()) {
+                    return decoded;
+                }
+            } catch (Exception ignored) {
+                // 继续尝试普通 filename
+            }
+        }
+        int plainIndex = value.indexOf("filename=\"");
+        if (plainIndex >= 0) {
+            int start = plainIndex + "filename=\"".length();
+            int end = value.indexOf('"', start);
+            if (end > start) {
+                return value.substring(start, end);
+            }
+        }
+        return null;
+    }
+
     // ------------------------------------------------------------------ 底层
+
+    public static final class UploadFile {
+        public final byte[] data;
+        public final String filename;
+        public final String mimeType;
+
+        public UploadFile(byte[] data, String filename, String mimeType) {
+            this.data = data;
+            this.filename = filename;
+            this.mimeType = mimeType;
+        }
+    }
 
     private <T> T get(String path, Map<String, String> params, Type type, boolean auth)
             throws ApiException {
@@ -157,6 +412,31 @@ public final class ApiClient {
             throws ApiException {
         JsonObject root = execute("POST", path, null, body == null ? null : body.toString(), auth);
         return parse(root, type);
+    }
+
+    private <T> T postMultipart(String path, Map<String, String> fields,
+                                Map<String, UploadFile> files, Type type) throws ApiException {
+        HttpURLConnection connection = null;
+        try {
+            connection = open("POST", path, null, true);
+            String boundary = "----ECIMS" + Long.toHexString(System.nanoTime());
+            byte[] body = buildMultipartBody(boundary, fields, files);
+            connection.setRequestProperty("Content-Type",
+                    "multipart/form-data; boundary=" + boundary);
+            connection.setFixedLengthStreamingMode(body.length);
+            connection.setDoOutput(true);
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(body);
+                output.flush();
+            }
+            return parse(readJson(connection), type);
+        } catch (IOException e) {
+            throw ApiException.network(describeNetworkError(e));
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
     }
 
     private <T> T parse(JsonObject root, Type type) throws ApiException {
@@ -177,17 +457,7 @@ public final class ApiClient {
                                boolean auth) throws ApiException {
         HttpURLConnection connection = null;
         try {
-            String address = buildUrl(path, params);
-            connection = (HttpURLConnection) new URL(address).openConnection();
-            connection.setRequestMethod(method);
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
-            connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("Accept-Charset", "utf-8");
-            connection.setRequestProperty("User-Agent", "ECIMS-Android/1.0");
-            if (auth && token != null) {
-                connection.setRequestProperty("Authorization", "Bearer " + token);
-            }
+            connection = open(method, path, params, auth);
             if (jsonBody != null) {
                 byte[] bytes = jsonBody.getBytes(StandardCharsets.UTF_8);
                 connection.setDoOutput(true);
@@ -198,33 +468,7 @@ public final class ApiClient {
                     output.flush();
                 }
             }
-
-            int status = connection.getResponseCode();
-            String body;
-            if (status >= 400) {
-                body = readFully(connection.getErrorStream());
-            } else {
-                body = readFully(connection.getInputStream());
-            }
-
-            if (status >= 200 && status < 300) {
-                if (body == null || body.trim().isEmpty()) {
-                    return new JsonObject();
-                }
-                try {
-                    JsonElement element = JsonParser.parseString(body);
-                    if (!element.isJsonObject()) {
-                        throw ApiException.unexpected(
-                                new IOException("响应不是 JSON 对象"));
-                    }
-                    return element.getAsJsonObject();
-                } catch (JsonSyntaxException e) {
-                    throw ApiException.unexpected(e);
-                }
-            }
-            throw parseError(status, body);
-        } catch (ApiException e) {
-            throw e;
+            return readJson(connection);
         } catch (IOException e) {
             // 断网、地址错误、服务未启动都走这里，保证界面拿到统一提示
             throw ApiException.network(describeNetworkError(e));
@@ -233,6 +477,85 @@ public final class ApiClient {
                 connection.disconnect();
             }
         }
+    }
+
+    private HttpURLConnection open(String method,
+                                   String path,
+                                   Map<String, String> params,
+                                   boolean auth) throws IOException {
+        String address = buildUrl(path, params);
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setRequestMethod(method);
+        connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        connection.setReadTimeout(READ_TIMEOUT_MS);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("Accept-Charset", "utf-8");
+        connection.setRequestProperty("User-Agent", "ECIMS-Android/1.0");
+        if (auth && token != null) {
+            connection.setRequestProperty("Authorization", "Bearer " + token);
+        }
+        return connection;
+    }
+
+    private JsonObject readJson(HttpURLConnection connection) throws ApiException, IOException {
+        int status = connection.getResponseCode();
+        String body = status >= 400
+                ? readFully(connection.getErrorStream())
+                : readFully(connection.getInputStream());
+        if (status < 200 || status >= 300) {
+            throw parseError(status, body);
+        }
+        if (body == null || body.trim().isEmpty()) {
+            return new JsonObject();
+        }
+        try {
+            JsonElement element = JsonParser.parseString(body);
+            if (!element.isJsonObject()) {
+                throw ApiException.unexpected(new IOException("响应不是 JSON 对象"));
+            }
+            return element.getAsJsonObject();
+        } catch (JsonSyntaxException e) {
+            throw ApiException.unexpected(e);
+        }
+    }
+
+    private static byte[] buildMultipartBody(String boundary,
+                                             Map<String, String> fields,
+                                             Map<String, UploadFile> files) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        if (fields != null) {
+            for (Map.Entry<String, String> entry : fields.entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null) {
+                    continue;
+                }
+                buffer.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
+                buffer.write(("Content-Disposition: form-data; name=\""
+                        + entry.getKey() + "\"\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+                buffer.write(entry.getValue().getBytes(StandardCharsets.UTF_8));
+                buffer.write("\r\n".getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        if (files != null) {
+            for (Map.Entry<String, UploadFile> entry : files.entrySet()) {
+                UploadFile file = entry.getValue();
+                if (file == null || file.data == null) {
+                    continue;
+                }
+                String filename = file.filename == null || file.filename.isEmpty()
+                        ? entry.getKey() : file.filename;
+                String mime = file.mimeType == null || file.mimeType.isEmpty()
+                        ? "application/octet-stream" : file.mimeType;
+                buffer.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
+                buffer.write(("Content-Disposition: form-data; name=\"" + entry.getKey()
+                        + "\"; filename=\"" + filename + "\"\r\n").getBytes(StandardCharsets.UTF_8));
+                buffer.write(("Content-Type: " + mime + "\r\n\r\n")
+                        .getBytes(StandardCharsets.UTF_8));
+                buffer.write(file.data);
+                buffer.write("\r\n".getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        buffer.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        return buffer.toByteArray();
     }
 
     private ApiException parseError(int status, String body) {
@@ -302,7 +625,6 @@ public final class ApiClient {
         try {
             return URLEncoder.encode(value, "UTF-8");
         } catch (UnsupportedEncodingException e) {
-            // UTF-8 一定存在
             throw new IllegalStateException(e);
         }
     }
@@ -312,6 +634,11 @@ public final class ApiClient {
     }
 
     private static String readFully(InputStream input) throws IOException {
+        byte[] data = readBytes(input);
+        return data == null ? null : new String(data, StandardCharsets.UTF_8);
+    }
+
+    private static byte[] readBytes(InputStream input) throws IOException {
         if (input == null) {
             return null;
         }
@@ -322,7 +649,7 @@ public final class ApiClient {
             while ((read = stream.read(chunk)) != -1) {
                 buffer.write(chunk, 0, read);
             }
-            return buffer.toString("UTF-8");
+            return buffer.toByteArray();
         }
     }
 

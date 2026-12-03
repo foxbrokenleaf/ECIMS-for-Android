@@ -10,6 +10,7 @@ public final class ComponentQuery {
     public Long categoryId;
     public String mountType;
     public boolean lowStock;
+    public boolean hasStock;
     public int page = 1;
     public int pageSize = 20;
 
@@ -31,6 +32,9 @@ public final class ComponentQuery {
         }
         if (lowStock) {
             params.put("low_stock", "1");
+        }
+        if (hasStock) {
+            params.put("has_stock", "1");
         }
         params.put("page", String.valueOf(page));
         params.put("page_size", String.valueOf(pageSize));

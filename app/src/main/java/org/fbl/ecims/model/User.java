@@ -15,6 +15,12 @@ public class User {
     @SerializedName("is_superuser")
     public boolean superuser;
 
+    @SerializedName("is_active")
+    public boolean active = true;
+
+    @SerializedName("date_joined")
+    public String dateJoined;
+
     @SerializedName("last_login")
     public String lastLogin;
 

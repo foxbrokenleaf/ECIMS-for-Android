@@ -18,7 +18,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * 测试用的极简 HTTP 服务器（{@code java.net.ServerSocket} 实现）。
  *
  * <p>Android 单元测试的编译类路径下没有 {@code com.sun.net.httpserver}，
- * 所以这里手写请求解析，只覆盖联调需要的子集：一次请求/一次响应、Content-Length 请求体。
+ * 所以这里手写请求解析，只覆盖联调需要的子集：一次请求/一次响应、Content-Length 请求体，
+ * 支持 JSON 与二进制响应（Excel 导出测试）。
  */
 final class TestHttpServer implements Closeable {
 
@@ -38,7 +39,9 @@ final class TestHttpServer implements Closeable {
     private final Thread thread;
     private final AtomicReference<Request> lastRequest = new AtomicReference<>();
     private volatile int replyStatus = 200;
-    private volatile String replyBody = "{}";
+    private volatile byte[] replyPayload = "{}".getBytes(StandardCharsets.UTF_8);
+    private volatile String replyContentType = "application/json; charset=utf-8";
+    private final Map<String, String> replyHeaders = new LinkedHashMap<>();
 
     TestHttpServer() throws IOException {
         serverSocket = new ServerSocket(0, 20, InetAddress.getByName("127.0.0.1"));
@@ -59,8 +62,18 @@ final class TestHttpServer implements Closeable {
     }
 
     void reply(int status, String body) {
+        replyBinary(status, body.getBytes(StandardCharsets.UTF_8),
+                "application/json; charset=utf-8", null);
+    }
+
+    void replyBinary(int status, byte[] payload, String contentType, Map<String, String> headers) {
         this.replyStatus = status;
-        this.replyBody = body;
+        this.replyPayload = payload == null ? new byte[0] : payload;
+        this.replyContentType = contentType;
+        this.replyHeaders.clear();
+        if (headers != null) {
+            this.replyHeaders.putAll(headers);
+        }
     }
 
     @Override
@@ -124,13 +137,18 @@ final class TestHttpServer implements Closeable {
             }
             lastRequest.set(request);
 
-            byte[] payload = replyBody.getBytes(StandardCharsets.UTF_8);
+            byte[] payload = replyPayload;
             OutputStream output = connection.getOutputStream();
-            String head = "HTTP/1.1 " + replyStatus + " " + reason(replyStatus) + "\r\n"
-                    + "Content-Type: application/json; charset=utf-8\r\n"
-                    + "Content-Length: " + payload.length + "\r\n"
-                    + "Connection: close\r\n\r\n";
-            output.write(head.getBytes(StandardCharsets.US_ASCII));
+            StringBuilder head = new StringBuilder()
+                    .append("HTTP/1.1 ").append(replyStatus).append(' ')
+                    .append(reason(replyStatus)).append("\r\n")
+                    .append("Content-Type: ").append(replyContentType).append("\r\n")
+                    .append("Content-Length: ").append(payload.length).append("\r\n");
+            for (Map.Entry<String, String> entry : replyHeaders.entrySet()) {
+                head.append(entry.getKey()).append(": ").append(entry.getValue()).append("\r\n");
+            }
+            head.append("Connection: close\r\n\r\n");
+            output.write(head.toString().getBytes(StandardCharsets.US_ASCII));
             output.write(payload);
             output.flush();
         } catch (IOException ignored) {

@@ -9,6 +9,8 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.LinearLayout;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -21,10 +23,15 @@ import org.fbl.ecims.api.ApiException;
 import org.fbl.ecims.databinding.ActivityDetailBinding;
 import org.fbl.ecims.databinding.ItemMetaRowBinding;
 import org.fbl.ecims.model.Component;
+import org.fbl.ecims.model.LabelTemplate;
 import org.fbl.ecims.model.Page;
+import org.fbl.ecims.model.PrintRequest;
+import org.fbl.ecims.model.PrintResult;
+import org.fbl.ecims.model.PrinterSet;
 import org.fbl.ecims.model.StockMovement;
 import org.fbl.ecims.model.StockRecord;
 import org.fbl.ecims.model.StockResult;
+import org.fbl.ecims.ui.LabelPrintDialog;
 import org.fbl.ecims.ui.StockMovementDialog;
 import org.fbl.ecims.ui.StockRecordAdapter;
 import org.fbl.ecims.util.Format;
@@ -38,7 +45,8 @@ import java.util.Map;
  * 元件详情：完整参数、库存、最近流水，以及入库/出库/盘点/退料入口。
  * 从列表或扫码进入时直接使用传入的元件对象渲染，流水单独分页加载。
  */
-public class ComponentDetailActivity extends BaseActivity implements StockMovementDialog.Host {
+public class ComponentDetailActivity extends BaseActivity
+        implements StockMovementDialog.Host, LabelPrintDialog.Host {
 
     private static final String EXTRA_COMPONENT = "extra_component";
     private static final String EXTRA_COMPONENT_ID = "extra_component_id";
@@ -57,6 +65,13 @@ public class ComponentDetailActivity extends BaseActivity implements StockMoveme
     private int recordsPage;
     private int recordsPages = 1;
     private boolean loadingRecords;
+
+    private final ActivityResultLauncher<android.content.Intent> editLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK) {
+                    loadComponent(false);
+                }
+            });
 
     public static Intent intent(Context context, Component component) {
         Intent intent = new Intent(context, ComponentDetailActivity.class);
@@ -86,8 +101,25 @@ public class ComponentDetailActivity extends BaseActivity implements StockMoveme
         binding.toolbar.setNavigationOnClickListener(view -> finish());
         binding.toolbar.inflateMenu(R.menu.menu_detail);
         binding.toolbar.setOnMenuItemClickListener(item -> {
-            if (item.getItemId() == R.id.action_refresh) {
+            int id = item.getItemId();
+            if (id == R.id.action_refresh) {
                 loadComponent(true);
+                return true;
+            }
+            if (id == R.id.action_edit) {
+                editLauncher.launch(ComponentEditActivity.editIntent(this, componentId()));
+                return true;
+            }
+            if (id == R.id.action_print_label) {
+                printLabel();
+                return true;
+            }
+            if (id == R.id.action_preview_label) {
+                startActivity(LabelPreviewActivity.intent(this, componentId(), null));
+                return true;
+            }
+            if (id == R.id.action_delete) {
+                confirmDelete();
                 return true;
             }
             return false;
@@ -113,6 +145,8 @@ public class ComponentDetailActivity extends BaseActivity implements StockMoveme
             component = preloaded;
             render();
             loadRecords(true);
+            // 列表里的数据可能是旧的（别人刚审批/登记过），静默同步一次最新库存
+            refreshQuietly();
         } else {
             loadComponent(true);
         }
@@ -462,6 +496,132 @@ public class ComponentDetailActivity extends BaseActivity implements StockMoveme
             @Override
             public void onError(ApiException error) {
                 // 静默刷新失败不打断当前操作
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ 标签
+
+    private void printLabel() {
+        if (component == null) {
+            toast(getString(R.string.error_generic));
+            return;
+        }
+        LabelPrintDialog.show(getSupportFragmentManager(), component);
+    }
+
+    @Override
+    public void requestLabelOptions(LabelPrintDialog.OptionsCallback callback) {
+        Tasks.run(() -> new LabelPrintDialog.Options(api().printers(), api().labelTemplates(true)),
+                new Tasks.Callback<LabelPrintDialog.Options>() {
+                    @Override
+                    public void onSuccess(LabelPrintDialog.Options value) {
+                        if (!isAlive()) {
+                            return;
+                        }
+                        callback.onReady(value.printers, value.templates);
+                    }
+
+                    @Override
+                    public void onError(ApiException error) {
+                        if (!isAlive()) {
+                            return;
+                        }
+                        handleAuthFailure(error);
+                        callback.onFailed(error);
+                    }
+                });
+    }
+
+    @Override
+    public void requestLabelPrint(PrintRequest request, LabelPrintDialog.PrintCallback callback) {
+        Tasks.run(() -> api().printLabels(request), new Tasks.Callback<PrintResult>() {
+            @Override
+            public void onSuccess(PrintResult result) {
+                if (!isAlive()) {
+                    return;
+                }
+                callback.onSuccess(result);
+                showPrintResult(result);
+            }
+
+            @Override
+            public void onError(ApiException error) {
+                if (!isAlive()) {
+                    return;
+                }
+                if (handleAuthFailure(error)) {
+                    return;
+                }
+                callback.onFailed(error);
+            }
+        });
+    }
+
+    private void showPrintResult(PrintResult result) {
+        if (result == null) {
+            return;
+        }
+        String title = result.ok
+                ? getString(R.string.label_print_ok) : getString(R.string.label_print_failed);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(title)
+                .setMessage(result.message == null ? "" : result.message)
+                .setPositiveButton(R.string.action_ok, null)
+                .show();
+    }
+
+    // ------------------------------------------------------------------ 停用
+
+    private void confirmDelete() {
+        if (component == null) {
+            return;
+        }
+        if (!component.active) {
+            toast(getString(R.string.inactive_badge));
+            return;
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.component_delete_title)
+                .setMessage(R.string.component_delete_message)
+                .setPositiveButton(R.string.action_delete, (dialog, which) -> deleteComponent())
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void deleteComponent() {
+        final long id = componentId();
+        if (id <= 0) {
+            return;
+        }
+        binding.progressBar.setVisibility(View.VISIBLE);
+        Tasks.run(() -> {
+            api().deleteComponent(id);
+            return Boolean.TRUE;
+        }, new Tasks.Callback<Boolean>() {
+            @Override
+            public void onSuccess(Boolean value) {
+                if (!isAlive()) {
+                    return;
+                }
+                binding.progressBar.setVisibility(View.GONE);
+                if (component != null) {
+                    component.active = false;
+                }
+                toast(getString(R.string.component_deleted));
+                finish();
+            }
+
+            @Override
+            public void onError(ApiException error) {
+                if (!isAlive()) {
+                    return;
+                }
+                binding.progressBar.setVisibility(View.GONE);
+                if (handleAuthFailure(error)) {
+                    return;
+                }
+                showError(error, () -> deleteComponent());
             }
         });
     }

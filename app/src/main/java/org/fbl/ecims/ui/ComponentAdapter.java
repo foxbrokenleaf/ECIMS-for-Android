@@ -75,6 +75,17 @@ public class ComponentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
         }
     }
 
+    /** 元件被停用后从列表移除。 */
+    public void remove(long componentId) {
+        for (int index = 0; index < items.size(); index++) {
+            if (items.get(index).id == componentId) {
+                items.remove(index);
+                notifyItemRemoved(index);
+                return;
+            }
+        }
+    }
+
     @Override
     public int getItemViewType(int position) {
         return position < items.size() ? TYPE_ITEM : TYPE_FOOTER;

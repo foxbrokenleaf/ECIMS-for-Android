@@ -46,6 +46,57 @@
             android:name=".AccountActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".RequisitionListActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".RequisitionDetailActivity"
+            android:exported="false"
+            android:parentActivityName=".RequisitionListActivity" />
+
+        <activity
+            android:name=".RequisitionCreateActivity"
+            android:exported="false"
+            android:parentActivityName=".RequisitionListActivity" />
+
+        <activity
+            android:name=".LabelHistoryActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".LabelPreviewActivity"
+            android:exported="false"
+            android:parentActivityName=".ComponentDetailActivity" />
+
+        <activity
+            android:name=".ComponentEditActivity"
+            android:exported="false"
+            android:parentActivityName=".ComponentDetailActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".CategoryManageActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".UserListActivity"
+            android:exported="false"
+            android:parentActivityName=".AccountActivity" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

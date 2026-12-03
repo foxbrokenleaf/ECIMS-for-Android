@@ -106,6 +106,14 @@
                         android:layout_marginStart="8dp"
                         android:text="@string/filter_low_stock" />
 
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipHasStock"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="@string/filter_has_stock" />
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnCategory"
                         style="@style/Widget.Material3.Button.TextButton"

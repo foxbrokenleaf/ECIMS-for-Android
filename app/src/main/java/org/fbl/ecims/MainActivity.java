@@ -36,6 +36,8 @@ import org.fbl.ecims.model.Category;
 import org.fbl.ecims.model.Component;
 import org.fbl.ecims.model.ComponentQuery;
 import org.fbl.ecims.model.Page;
+import org.fbl.ecims.model.Requisition;
+import org.fbl.ecims.model.User;
 import org.fbl.ecims.ui.ComponentAdapter;
 import org.fbl.ecims.util.ScanPayload;
 import org.fbl.ecims.util.Tasks;
@@ -53,6 +55,7 @@ public class MainActivity extends BaseActivity {
     private static final String STATE_KEYWORD = "keyword";
     private static final String STATE_MOUNT_TYPE = "mount_type";
     private static final String STATE_LOW_STOCK = "low_stock";
+    private static final String STATE_HAS_STOCK = "has_stock";
     private static final String STATE_CATEGORY_ID = "category_id";
     private static final String STATE_CATEGORY_NAME = "category_name";
 
@@ -68,6 +71,7 @@ public class MainActivity extends BaseActivity {
     private String categoryName;
     private String mountType;
     private boolean lowStock;
+    private boolean hasStock;
 
     private int page;
     private int pages = 1;
@@ -111,9 +115,26 @@ public class MainActivity extends BaseActivity {
                     return;
                 }
                 try {
-                    adapter.replace(gson.fromJson(json, Component.class));
+                    Component updated = gson.fromJson(json, Component.class);
+                    if (updated == null) {
+                        return;
+                    }
+                    if (updated.active) {
+                        adapter.replace(updated);
+                    } else {
+                        adapter.remove(updated.id);
+                    }
+                    updateEmptyState(null);
                 } catch (JsonSyntaxException ignored) {
                     // 回写失败不影响列表展示
+                }
+            });
+
+    /** 新增/编辑元件后刷新列表。 */
+    private final ActivityResultLauncher<Intent> componentEditorLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK) {
+                    loadPage(1, true);
                 }
             });
 
@@ -148,6 +169,10 @@ public class MainActivity extends BaseActivity {
         binding.fabScan.setOnClickListener(view -> requestScan());
         binding.btnRetry.setOnClickListener(view -> loadPage(1, true));
         binding.toolbar.inflateMenu(R.menu.menu_main);
+        User currentUser = session.user();
+        boolean superuser = currentUser != null && currentUser.superuser;
+        binding.toolbar.getMenu().findItem(R.id.action_new_component).setVisible(superuser);
+        binding.toolbar.getMenu().findItem(R.id.action_users).setVisible(superuser);
         binding.toolbar.setOnMenuItemClickListener(item -> {
             int id = item.getItemId();
             if (id == R.id.action_account) {
@@ -156,6 +181,26 @@ public class MainActivity extends BaseActivity {
             }
             if (id == R.id.action_scan) {
                 requestScan();
+                return true;
+            }
+            if (id == R.id.action_requisitions) {
+                startActivity(RequisitionListActivity.intent(this, Requisition.KIND_INBOUND));
+                return true;
+            }
+            if (id == R.id.action_labels) {
+                startActivity(LabelHistoryActivity.intent(this));
+                return true;
+            }
+            if (id == R.id.action_categories) {
+                startActivity(CategoryManageActivity.intent(this));
+                return true;
+            }
+            if (id == R.id.action_users) {
+                startActivity(UserListActivity.intent(this));
+                return true;
+            }
+            if (id == R.id.action_new_component) {
+                componentEditorLauncher.launch(ComponentEditActivity.createIntent(this));
                 return true;
             }
             return false;
@@ -175,6 +220,7 @@ public class MainActivity extends BaseActivity {
         outState.putString(STATE_KEYWORD, keyword);
         outState.putString(STATE_MOUNT_TYPE, mountType);
         outState.putBoolean(STATE_LOW_STOCK, lowStock);
+        outState.putBoolean(STATE_HAS_STOCK, hasStock);
         outState.putString(STATE_CATEGORY_NAME, categoryName);
         if (categoryId != null) {
             outState.putLong(STATE_CATEGORY_ID, categoryId);
@@ -196,6 +242,7 @@ public class MainActivity extends BaseActivity {
         keyword = state.getString(STATE_KEYWORD, "");
         mountType = state.getString(STATE_MOUNT_TYPE);
         lowStock = state.getBoolean(STATE_LOW_STOCK, false);
+        hasStock = state.getBoolean(STATE_HAS_STOCK, false);
         categoryName = state.getString(STATE_CATEGORY_NAME);
         if (state.containsKey(STATE_CATEGORY_ID)) {
             categoryId = state.getLong(STATE_CATEGORY_ID);
@@ -204,6 +251,7 @@ public class MainActivity extends BaseActivity {
         binding.etSearch.setSelection(binding.etSearch.getText() == null ? 0 : binding.etSearch.getText().length());
         applyMountChip();
         binding.chipLowStock.setChecked(lowStock);
+        binding.chipHasStock.setChecked(hasStock);
         updateCategoryButton();
     }
 
@@ -264,6 +312,10 @@ public class MainActivity extends BaseActivity {
             lowStock = checked;
             reload();
         });
+        binding.chipHasStock.setOnCheckedChangeListener((view, checked) -> {
+            hasStock = checked;
+            reload();
+        });
         binding.btnCategory.setOnClickListener(view -> showCategoryPicker());
     }
 
@@ -294,7 +346,8 @@ public class MainActivity extends BaseActivity {
         return (keyword == null || keyword.isEmpty())
                 && categoryId == null
                 && mountType == null
-                && !lowStock;
+                && !lowStock
+                && !hasStock;
     }
 
     private ComponentQuery buildQuery(int targetPage) {
@@ -303,6 +356,7 @@ public class MainActivity extends BaseActivity {
         query.categoryId = categoryId;
         query.mountType = mountType;
         query.lowStock = lowStock;
+        query.hasStock = hasStock;
         query.page = targetPage;
         query.pageSize = 20;
         return query;

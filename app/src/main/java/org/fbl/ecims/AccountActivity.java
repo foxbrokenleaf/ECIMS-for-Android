@@ -11,10 +11,13 @@ import org.fbl.ecims.api.ApiException;
 import org.fbl.ecims.data.LocalCache;
 import org.fbl.ecims.databinding.ActivityAccountBinding;
 import org.fbl.ecims.databinding.DialogServerBinding;
+import org.fbl.ecims.model.Dashboard;
 import org.fbl.ecims.model.User;
 import org.fbl.ecims.util.Format;
 import org.fbl.ecims.util.ServerUrls;
 import org.fbl.ecims.util.Tasks;
+
+import java.util.List;
 
 /** 账号与设置：当前用户、令牌有效期、服务器地址、缓存、退出登录。 */
 public class AccountActivity extends BaseActivity {
@@ -38,6 +41,7 @@ public class AccountActivity extends BaseActivity {
 
         binding.btnRefresh.setOnClickListener(view -> loadUser());
         binding.btnChangeServer.setOnClickListener(view -> showServerDialog());
+        binding.btnUsers.setOnClickListener(view -> startActivity(UserListActivity.intent(this)));
         binding.btnClearCache.setOnClickListener(view -> {
             LocalCache.clear(this);
             toast(getString(R.string.cache_cleared));
@@ -48,6 +52,52 @@ public class AccountActivity extends BaseActivity {
         renderUser(session.user());
         renderTokenExpiry();
         loadUser();
+        loadDashboard();
+    }
+
+    private void loadDashboard() {
+        Tasks.run(() -> api().dashboard(), new Tasks.Callback<Dashboard>() {
+            @Override
+            public void onSuccess(Dashboard value) {
+                if (!isAlive() || value == null) {
+                    return;
+                }
+                renderDashboard(value);
+            }
+
+            @Override
+            public void onError(ApiException error) {
+                // 概览不是关键数据，失败时静默
+            }
+        });
+    }
+
+    private void renderDashboard(Dashboard dashboard) {
+        User user = session.user();
+        boolean superuser = user != null && user.superuser;
+        binding.btnUsers.setVisibility(superuser
+                ? android.view.View.VISIBLE : android.view.View.GONE);
+
+        StringBuilder text = new StringBuilder(
+                getString(R.string.dashboard_users_format, dashboard.userCount));
+        if (superuser) {
+            List<User> managed = dashboard.managedUsersOrEmpty();
+            if (!managed.isEmpty()) {
+                StringBuilder names = new StringBuilder();
+                for (int index = 0; index < managed.size() && index < 5; index++) {
+                    if (names.length() > 0) {
+                        names.append("、");
+                    }
+                    names.append(managed.get(index).username);
+                }
+                if (managed.size() > 5) {
+                    names.append(" 等 ").append(managed.size()).append(" 人");
+                }
+                text.append('\n').append(getString(R.string.dashboard_recent_format, names));
+            }
+        }
+        binding.tvDashboard.setText(text.toString());
+        binding.tvDashboard.setVisibility(android.view.View.VISIBLE);
     }
 
     private void loadUser() {

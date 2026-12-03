@@ -6,4 +6,20 @@
         android:icon="@drawable/ic_refresh"
         android:title="@string/action_refresh"
         app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_edit"
+        android:title="@string/action_edit"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_print_label"
+        android:title="@string/label_print_title"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_preview_label"
+        android:title="@string/label_preview_title"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_delete"
+        android:title="@string/action_delete"
+        app:showAsAction="never" />
 </menu>
