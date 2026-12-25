@@ -3,9 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:id="@+id/action_refresh"
-        android:icon="@drawable/ic_refresh"
         android:title="@string/action_refresh"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="never" />
     <item
         android:id="@+id/action_edit"
         android:title="@string/action_edit"
@@ -17,6 +16,14 @@
     <item
         android:id="@+id/action_preview_label"
         android:title="@string/label_preview_title"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_adjust"
+        android:title="@string/detail_menu_adjust"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_return"
+        android:title="@string/detail_menu_return"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_delete"

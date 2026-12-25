@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ecims_bg"
+    android:orientation="vertical">
+
+    <org.fbl.ecims.ui.AssistantView
+        android:id="@+id/assistantView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+</LinearLayout>

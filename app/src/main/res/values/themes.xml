@@ -1,14 +1,157 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- 基于 Material 3，颜色资源自带深色模式变体。 -->
+    <!--
+      设计稿「元器件库存 App」配色：
+      米白底 + 牛皮纸卡片 + 墨色文字 + 朱红强调。
+      colorPrimary 使用墨色，使 Material 默认按钮/选中态与设计稿的深底按钮一致；
+      设计稿中的朱红强调统一通过自定义 attr accentColor 暴露。
+      DayNight 主题自动切换 values-night 中的令牌。
+    -->
     <style name="Base.Theme.ECIMS" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/brand_primary</item>
-        <item name="colorOnPrimary">@color/on_brand_primary</item>
-        <item name="colorPrimaryContainer">@color/brand_primary_container</item>
-        <item name="colorOnPrimaryContainer">@color/on_brand_primary_container</item>
-        <item name="colorSecondary">@color/brand_secondary</item>
-        <item name="android:windowBackground">?attr/colorSurface</item>
+        <item name="accentColor">@color/accent_cinnabar</item>
+        <item name="onAccentColor">@color/on_accent_cinnabar</item>
+
+        <item name="colorPrimary">@color/ecims_ink</item>
+        <item name="colorOnPrimary">@color/ecims_on_ink</item>
+        <item name="colorPrimaryContainer">@color/ecims_head</item>
+        <item name="colorOnPrimaryContainer">@color/ecims_ink</item>
+        <item name="colorSecondary">@color/accent_cinnabar</item>
+        <item name="colorOnSecondary">@color/on_accent_cinnabar</item>
+        <item name="colorSecondaryContainer">@color/ecims_low_bg</item>
+        <item name="colorOnSecondaryContainer">@color/ecims_low_fg</item>
+        <item name="colorTertiary">@color/accent_cinnabar</item>
+        <item name="colorOnTertiary">@color/on_accent_cinnabar</item>
+
+        <item name="colorSurface">@color/ecims_bg</item>
+        <item name="colorOnSurface">@color/ecims_ink</item>
+        <item name="colorOnBackground">@color/ecims_ink</item>
+        <item name="colorSurfaceVariant">@color/ecims_card</item>
+        <item name="colorOnSurfaceVariant">@color/ecims_muted</item>
+        <item name="colorOutline">@color/ecims_line</item>
+        <item name="colorOutlineVariant">@color/ecims_line2</item>
+        <item name="colorSurfaceInverse">@color/ecims_ink</item>
+        <item name="colorOnSurfaceInverse">@color/ecims_on_ink</item>
+        <item name="colorSurfaceBright">@color/ecims_card</item>
+        <item name="colorSurfaceDim">@color/ecims_bg</item>
+        <item name="colorSurfaceContainer">@color/ecims_card</item>
+        <item name="colorSurfaceContainerLow">@color/ecims_card</item>
+        <item name="colorSurfaceContainerHigh">@color/ecims_card</item>
+        <item name="colorSurfaceContainerHighest">@color/ecims_head</item>
+        <item name="colorSurfaceContainerLowest">@color/ecims_bg</item>
+        <item name="colorError">@color/ecims_err</item>
+        <item name="colorOnError">@color/white</item>
+        <item name="colorErrorContainer">@color/ecims_err_container</item>
+        <item name="colorOnErrorContainer">@color/ecims_low_fg</item>
+
+        <item name="android:colorBackground">@color/ecims_bg</item>
+        <item name="android:windowBackground">@color/ecims_bg</item>
+        <item name="android:textColorPrimary">@color/ecims_ink</item>
+        <item name="android:textColorSecondary">@color/ecims_muted</item>
+        <item name="android:textColorHint">@color/ecims_muted</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
+
+        <item name="textInputStyle">@style/Widget.ECIMS.TextInputLayout</item>
+        <item name="materialCardViewStyle">@style/Widget.ECIMS.Card</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.ECIMS.MaterialAlertDialog</item>
     </style>
 
     <style name="Theme.ECIMS" parent="Base.Theme.ECIMS" />
+
+    <!-- 强调色候选：设置页切换后 BaseActivity 会 setTheme 到对应样式 -->
+    <style name="Theme.ECIMS.AccentInk" parent="Base.Theme.ECIMS">
+        <item name="accentColor">@color/accent_ink</item>
+        <item name="onAccentColor">@color/on_accent_ink</item>
+        <item name="colorSecondary">@color/accent_ink</item>
+        <item name="colorOnSecondary">@color/on_accent_ink</item>
+        <item name="colorTertiary">@color/accent_ink</item>
+        <item name="colorOnTertiary">@color/on_accent_ink</item>
+    </style>
+
+    <style name="Theme.ECIMS.AccentGreen" parent="Base.Theme.ECIMS">
+        <item name="accentColor">@color/accent_green</item>
+        <item name="onAccentColor">@color/on_accent_green</item>
+        <item name="colorSecondary">@color/accent_green</item>
+        <item name="colorOnSecondary">@color/on_accent_green</item>
+        <item name="colorTertiary">@color/accent_green</item>
+        <item name="colorOnTertiary">@color/on_accent_green</item>
+    </style>
+
+    <style name="Theme.ECIMS.AccentBrown" parent="Base.Theme.ECIMS">
+        <item name="accentColor">@color/accent_brown</item>
+        <item name="onAccentColor">@color/on_accent_brown</item>
+        <item name="colorSecondary">@color/accent_brown</item>
+        <item name="colorOnSecondary">@color/on_accent_brown</item>
+        <item name="colorTertiary">@color/accent_brown</item>
+        <item name="colorOnTertiary">@color/on_accent_brown</item>
+    </style>
+
+    <!-- 深色对话框直接沿用卡片色 -->
+    <style name="ThemeOverlay.ECIMS.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/ecims_card</item>
+        <item name="colorSurfaceVariant">@color/ecims_card</item>
+    </style>
+
+    <!-- 输入框：卡片底 + 细边框 + 圆角 8 -->
+    <style name="Widget.ECIMS.TextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox.Dense">
+        <item name="boxBackgroundColor">@color/ecims_card</item>
+        <item name="boxStrokeColor">@color/input_stroke</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxStrokeWidthFocused">1.5dp</item>
+        <item name="boxCornerRadiusTopStart">8dp</item>
+        <item name="boxCornerRadiusTopEnd">8dp</item>
+        <item name="boxCornerRadiusBottomStart">8dp</item>
+        <item name="boxCornerRadiusBottomEnd">8dp</item>
+        <item name="hintTextColor">@color/ecims_muted</item>
+        <item name="android:textColorHint">@color/ecims_muted</item>
+        <item name="errorTextColor">@color/ecims_err</item>
+        <item name="android:textColor">@color/ecims_ink</item>
+    </style>
+
+    <!-- 主按钮：墨色实底 -->
+    <style name="Widget.ECIMS.Button.Solid" parent="Widget.Material3.Button">
+        <item name="android:minHeight">44dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="backgroundTint">@color/ecims_ink</item>
+        <item name="android:textColor">@color/ecims_on_ink</item>
+        <item name="android:textSize">13.5sp</item>
+        <item name="android:letterSpacing">0.02</item>
+        <item name="cornerRadius">8dp</item>
+        <item name="rippleColor">@color/ecims_bg</item>
+    </style>
+
+    <!-- 次按钮：描边 -->
+    <style name="Widget.ECIMS.Button.Outline" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">44dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="strokeColor">@color/ecims_ink</item>
+        <item name="strokeWidth">1.5dp</item>
+        <item name="android:textColor">@color/ecims_ink</item>
+        <item name="android:textSize">13.5sp</item>
+        <item name="cornerRadius">8dp</item>
+    </style>
+
+    <!-- 文字按钮 -->
+    <style name="Widget.ECIMS.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:minHeight">36dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textColor">@color/ecims_ink</item>
+        <item name="android:textSize">12.5sp</item>
+    </style>
+
+    <!-- 列表里的小状态胶囊 -->
+    <style name="Widget.ECIMS.Pill" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
 </resources>

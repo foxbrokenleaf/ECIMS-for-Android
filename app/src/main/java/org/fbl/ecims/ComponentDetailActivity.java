@@ -2,21 +2,22 @@ package org.fbl.ecims;
 
 import android.content.ClipData;
 import android.content.ClipboardManager;
-import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.LinearLayout;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
+import androidx.appcompat.widget.PopupMenu;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonSyntaxException;
 
 import org.fbl.ecims.api.ApiException;
@@ -34,16 +35,18 @@ import org.fbl.ecims.model.StockResult;
 import org.fbl.ecims.ui.LabelPrintDialog;
 import org.fbl.ecims.ui.StockMovementDialog;
 import org.fbl.ecims.ui.StockRecordAdapter;
+import org.fbl.ecims.ui.TabBar;
 import org.fbl.ecims.util.Format;
 import org.fbl.ecims.util.Tasks;
+import org.fbl.ecims.util.ThemeColors;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 元件详情：完整参数、库存、最近流水，以及入库/出库/盘点/退料入口。
- * 从列表或扫码进入时直接使用传入的元件对象渲染，流水单独分页加载。
+ * 元件详情：标题区 + 2×3 信息格 + 备注 + 出库/入库按钮，
+ * 下方保留完整参数、库存流水、UID 与审计信息。
+ * 编辑/打印/预览/盘点/退料/删除放在右上角更多菜单。
  */
 public class ComponentDetailActivity extends BaseActivity
         implements StockMovementDialog.Host, LabelPrintDialog.Host {
@@ -59,7 +62,7 @@ public class ComponentDetailActivity extends BaseActivity
     public static final String RESULT_DELETED = "result_deleted";
 
     private final Gson gson = new Gson();
-    private final List<StockRecord> records = new ArrayList<>();
+    private final java.util.ArrayList<StockRecord> records = new java.util.ArrayList<>();
 
     private ActivityDetailBinding binding;
     private StockRecordAdapter recordsAdapter;
@@ -70,21 +73,21 @@ public class ComponentDetailActivity extends BaseActivity
     private boolean loadingRecords;
     private boolean deleted;
 
-    private final ActivityResultLauncher<android.content.Intent> editLauncher =
+    private final ActivityResultLauncher<Intent> editLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
                 if (result.getResultCode() == RESULT_OK) {
                     loadComponent(false);
                 }
             });
 
-    public static Intent intent(Context context, Component component) {
+    public static Intent intent(android.content.Context context, Component component) {
         Intent intent = new Intent(context, ComponentDetailActivity.class);
         intent.putExtra(EXTRA_COMPONENT, new Gson().toJson(component));
         intent.putExtra(EXTRA_COMPONENT_ID, component == null ? 0L : component.id);
         return intent;
     }
 
-    public static Intent intentForId(Context context, long componentId) {
+    public static Intent intentForId(android.content.Context context, long componentId) {
         Intent intent = new Intent(context, ComponentDetailActivity.class);
         intent.putExtra(EXTRA_COMPONENT_ID, componentId);
         return intent;
@@ -101,42 +104,18 @@ public class ComponentDetailActivity extends BaseActivity
         enableEdgeToEdge();
         setContentView(binding.getRoot());
         applyInsets(binding.getRoot(), false);
+        TabBar.bindExternal(this, binding.getRoot(), TabBar.HOME);
 
-        binding.toolbar.setNavigationOnClickListener(view -> finish());
-        binding.toolbar.inflateMenu(R.menu.menu_detail);
-        binding.toolbar.setOnMenuItemClickListener(item -> {
-            int id = item.getItemId();
-            if (id == R.id.action_refresh) {
-                loadComponent(true);
-                return true;
-            }
-            if (id == R.id.action_edit) {
-                editLauncher.launch(ComponentEditActivity.editIntent(this, componentId()));
-                return true;
-            }
-            if (id == R.id.action_print_label) {
-                printLabel();
-                return true;
-            }
-            if (id == R.id.action_preview_label) {
-                startActivity(LabelPreviewActivity.intent(this, componentId(), null));
-                return true;
-            }
-            if (id == R.id.action_delete) {
-                confirmDelete();
-                return true;
-            }
-            return false;
-        });
+        binding.btnBack.setOnClickListener(view -> finish());
+        binding.btnMore.setOnClickListener(view -> showMoreMenu());
 
         recordsAdapter = new StockRecordAdapter(this::showRecordDetail);
         binding.rvRecords.setLayoutManager(new LinearLayoutManager(this));
         binding.rvRecords.setAdapter(recordsAdapter);
 
-        binding.btnIn.setOnClickListener(view -> openMovement(StockMovement.TYPE_IN));
+        binding.btnIn100.setOnClickListener(view ->
+                openMovement(StockMovement.TYPE_IN, 100));
         binding.btnOut.setOnClickListener(view -> openMovement(StockMovement.TYPE_OUT));
-        binding.btnAdjust.setOnClickListener(view -> openMovement(StockMovement.TYPE_ADJUST));
-        binding.btnReturn.setOnClickListener(view -> openMovement(StockMovement.TYPE_RETURN));
         binding.btnMoreRecords.setOnClickListener(view -> loadRecords(false));
         binding.tvUid.setOnClickListener(view -> copyUid());
         binding.btnDatasheet.setOnClickListener(view ->
@@ -167,6 +146,46 @@ public class ComponentDetailActivity extends BaseActivity
             setResult(RESULT_OK, data);
         }
         super.finish();
+    }
+
+    private void showMoreMenu() {
+        PopupMenu popup = new PopupMenu(this, binding.btnMore);
+        popup.inflate(R.menu.menu_detail);
+        popup.setOnMenuItemClickListener(this::onMenuItemClick);
+        popup.show();
+    }
+
+    private boolean onMenuItemClick(MenuItem item) {
+        int id = item.getItemId();
+        if (id == R.id.action_refresh) {
+            loadComponent(true);
+            return true;
+        }
+        if (id == R.id.action_edit) {
+            editLauncher.launch(ComponentEditActivity.editIntent(this, componentId()));
+            return true;
+        }
+        if (id == R.id.action_print_label) {
+            printLabel();
+            return true;
+        }
+        if (id == R.id.action_preview_label) {
+            startActivity(LabelPreviewActivity.intent(this, componentId(), null));
+            return true;
+        }
+        if (id == R.id.action_adjust) {
+            openMovement(StockMovement.TYPE_ADJUST);
+            return true;
+        }
+        if (id == R.id.action_return) {
+            openMovement(StockMovement.TYPE_RETURN);
+            return true;
+        }
+        if (id == R.id.action_delete) {
+            confirmDelete();
+            return true;
+        }
+        return false;
     }
 
     private Component parseIntent() {
@@ -238,57 +257,87 @@ public class ComponentDetailActivity extends BaseActivity
         binding.progressBar.setVisibility(View.GONE);
         binding.scrollView.setVisibility(View.VISIBLE);
 
-        binding.tvName.setText(Format.text(component.name));
-        binding.tvModel.setText(buildModelLine());
+        binding.tvName.setText(titleOf(component));
+        binding.tvModel.setText(buildSpecLine());
 
-        setChipText(binding.chipMount, component.mountTypeDisplay);
-        setChipText(binding.chipCategory, component.categoryPath());
-        binding.chipLowStock.setVisibility(component.lowStock ? View.VISIBLE : View.GONE);
-        binding.chipInactive.setVisibility(component.active ? View.GONE : View.VISIBLE);
+        String status = bindStatus();
+        binding.tvInfoStock.setText(getString(R.string.detail_stock_value_format,
+                component.stockQuantity, component.unitOrEmpty()));
+        binding.tvInfoLocation.setText(Format.text(component.storageLocation));
+        binding.tvInfoCode.setText(Format.text(component.modelNumber));
+        binding.tvInfoUpdated.setText(Format.shortDateTime(component.updatedAt));
+        binding.tvInfoSafety.setText(getString(R.string.detail_stock_value_format,
+                component.safetyStock, component.unitOrEmpty()));
+        binding.tvInfoStatus.setText(status);
 
-        binding.tvStockNumber.setText(String.valueOf(component.stockQuantity));
-        binding.tvStockUnit.setText(component.unitOrEmpty());
-        binding.tvStockNumber.setTextColor(ContextCompat.getColor(this,
-                component.lowStock ? R.color.stock_out : R.color.brand_primary));
+        if (component.description == null || component.description.trim().isEmpty()) {
+            binding.noteContainer.setVisibility(View.GONE);
+        } else {
+            binding.noteContainer.setVisibility(View.VISIBLE);
+            binding.tvDescription.setText(component.description.trim());
+        }
 
-        renderStockMeta();
         renderSpecs();
         renderLinks();
         renderFooter();
     }
 
-    private String buildModelLine() {
+    private String bindStatus() {
+        String label;
+        int background;
+        int color;
+        if (!component.active) {
+            label = getString(R.string.inactive_badge);
+            background = R.drawable.bg_pill_out;
+            color = ThemeColors.outFg(this);
+        } else if (component.stockQuantity <= 0) {
+            label = getString(R.string.status_out);
+            background = R.drawable.bg_pill_out;
+            color = ThemeColors.outFg(this);
+        } else if (component.lowStock) {
+            label = getString(R.string.status_low);
+            background = R.drawable.bg_pill_low;
+            color = ThemeColors.lowFg(this);
+        } else {
+            label = getString(R.string.status_ok);
+            background = R.drawable.bg_pill_ok;
+            color = ThemeColors.okFg(this);
+        }
+        binding.tvStatus.setText(label);
+        binding.tvStatus.setBackgroundResource(background);
+        binding.tvStatus.setTextColor(color);
+        return label;
+    }
+
+    private static String titleOf(Component component) {
+        if (component.name != null && !component.name.trim().isEmpty()) {
+            return component.name.trim();
+        }
+        if (component.modelNumber != null && !component.modelNumber.trim().isEmpty()) {
+            return component.modelNumber.trim();
+        }
+        return Format.EMPTY;
+    }
+
+    /** 标题下的规格行：型号 · 品类 · 封装 · 参数值 · 精度 · 安装方式（只显示有内容的）。 */
+    private String buildSpecLine() {
         StringBuilder builder = new StringBuilder();
         appendPart(builder, component.modelNumber);
-        appendPart(builder, component.manufacturer);
+        appendPart(builder, component.categoryPath());
+        appendPart(builder, component.pkg);
+        appendPart(builder, component.value);
+        appendPart(builder, component.tolerance);
+        appendPart(builder, component.mountTypeDisplay);
+        if (builder.length() == 0) {
+            appendPart(builder, component.manufacturer);
+        }
         return builder.length() == 0 ? Format.EMPTY : builder.toString();
-    }
-
-    private void setChipText(com.google.android.material.chip.Chip chip, String value) {
-        if (value == null || value.trim().isEmpty()) {
-            chip.setVisibility(View.GONE);
-        } else {
-            chip.setVisibility(View.VISIBLE);
-            chip.setText(value.trim());
-        }
-    }
-
-    private void renderStockMeta() {
-        binding.containerStockMeta.removeAllViews();
-        addRow(binding.containerStockMeta, getString(R.string.meta_safety_stock),
-                component.safetyStock + " " + component.unitOrEmpty());
-        addRow(binding.containerStockMeta, getString(R.string.meta_location), component.storageLocation);
-        addRow(binding.containerStockMeta, getString(R.string.meta_batch), component.batchNumber);
-        addRow(binding.containerStockMeta, getString(R.string.meta_supplier), component.supplier);
-        if (component.referencePrice != null && !component.referencePrice.trim().isEmpty()) {
-            addRow(binding.containerStockMeta, getString(R.string.meta_price),
-                    Format.money(component.referencePrice));
-        }
     }
 
     private void renderSpecs() {
         binding.containerSpecs.removeAllViews();
         addRow(binding.containerSpecs, getString(R.string.meta_model), component.modelNumber);
+        addRow(binding.containerSpecs, getString(R.string.meta_category), component.categoryPath());
         addRow(binding.containerSpecs, getString(R.string.meta_package), component.pkg);
         addRow(binding.containerSpecs, getString(R.string.meta_mount), component.mountTypeDisplay);
         addRow(binding.containerSpecs, getString(R.string.meta_value), component.value);
@@ -296,19 +345,59 @@ public class ComponentDetailActivity extends BaseActivity
         addRow(binding.containerSpecs, getString(R.string.meta_voltage), component.voltageRating);
         addRow(binding.containerSpecs, getString(R.string.meta_power), component.powerRating);
         addRow(binding.containerSpecs, getString(R.string.meta_manufacturer), component.manufacturer);
-        addRow(binding.containerSpecs, getString(R.string.meta_category), component.categoryPath());
+        addRow(binding.containerSpecs, getString(R.string.meta_batch), component.batchNumber);
+        addRow(binding.containerSpecs, getString(R.string.meta_supplier), component.supplier);
+        if (component.referencePrice != null && !component.referencePrice.trim().isEmpty()) {
+            addRow(binding.containerSpecs, getString(R.string.meta_price),
+                    Format.money(component.referencePrice));
+        }
         if (component.extraSpecs != null) {
-            for (Map.Entry<String, String> entry : component.extraSpecs.entrySet()) {
-                addRow(binding.containerSpecs, entry.getKey(), entry.getValue());
-            }
+            renderExtraSpecs();
         }
+    }
 
-        if (component.description == null || component.description.trim().isEmpty()) {
-            binding.tvDescription.setVisibility(View.GONE);
-        } else {
-            binding.tvDescription.setVisibility(View.VISIBLE);
-            binding.tvDescription.setText(component.description);
+    /**
+     * 扩展参数兼容对象 / 数组 / 标量：对象按键逐行展示，数组值用「、」连接，
+     * 嵌套对象保留紧凑 JSON；接口返回的原始数据不会被丢弃。
+     */
+    private void renderExtraSpecs() {
+        if (component.extraSpecs == null || component.extraSpecs.isJsonNull()) {
+            return;
         }
+        if (component.extraSpecs.isJsonObject()) {
+            for (Map.Entry<String, JsonElement> entry
+                    : component.extraSpecs.getAsJsonObject().entrySet()) {
+                addRow(binding.containerSpecs, entry.getKey(),
+                        formatExtraValue(entry.getValue()));
+            }
+            return;
+        }
+        addRow(binding.containerSpecs, getString(R.string.meta_extra_specs),
+                component.extraSpecs.toString());
+    }
+
+    private static String formatExtraValue(JsonElement value) {
+        if (value == null || value.isJsonNull()) {
+            return "";
+        }
+        if (value.isJsonPrimitive()) {
+            return value.getAsString();
+        }
+        if (value.isJsonArray()) {
+            StringBuilder builder = new StringBuilder();
+            for (JsonElement item : value.getAsJsonArray()) {
+                String text = formatExtraValue(item);
+                if (text == null || text.trim().isEmpty()) {
+                    continue;
+                }
+                if (builder.length() > 0) {
+                    builder.append("、");
+                }
+                builder.append(text);
+            }
+            return builder.toString();
+        }
+        return value.toString();
     }
 
     private void renderLinks() {
@@ -435,11 +524,15 @@ public class ComponentDetailActivity extends BaseActivity
     // ------------------------------------------------------------------ 出入库
 
     private void openMovement(String type) {
+        openMovement(type, null);
+    }
+
+    private void openMovement(String type, @Nullable Integer initialQuantity) {
         if (component == null) {
             toast(getString(R.string.error_generic));
             return;
         }
-        StockMovementDialog.newInstance(component, type)
+        StockMovementDialog.newInstance(component, type, initialQuantity)
                 .show(getSupportFragmentManager(), StockMovementDialog.TAG);
     }
 
@@ -578,7 +671,7 @@ public class ComponentDetailActivity extends BaseActivity
                 .show();
     }
 
-    // ------------------------------------------------------------------ 停用
+    // ------------------------------------------------------------------ 删除
 
     private void confirmDelete() {
         if (component == null) {

@@ -11,6 +11,7 @@
         android:required="false" />
 
     <application
+        android:name=".EcimsApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -35,15 +36,33 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".ComponentDetailActivity"
+            android:name=".ChatActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".AIConfigActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".SettingsActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity" />
 
         <activity
-            android:name=".AccountActivity"
+            android:name=".ScanActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".ComponentDetailActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity" />
 
@@ -86,7 +105,7 @@
         <activity
             android:name=".UserListActivity"
             android:exported="false"
-            android:parentActivityName=".AccountActivity" />
+            android:parentActivityName=".MainActivity" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

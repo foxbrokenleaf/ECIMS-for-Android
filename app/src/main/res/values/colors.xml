@@ -3,14 +3,67 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
-    <!-- 品牌色（浅色模式） -->
-    <color name="brand_primary">#FF1B6EF3</color>
-    <color name="on_brand_primary">#FFFFFFFF</color>
-    <color name="brand_primary_container">#FFD7E3FF</color>
-    <color name="on_brand_primary_container">#FF001B3E</color>
-    <color name="brand_secondary">#FF00897B</color>
+    <!-- ===== 设计令牌（浅色） ===== -->
+    <color name="ecims_bg">#FFF4EFE4</color>
+    <color name="ecims_card">#FFFBF8F0</color>
+    <color name="ecims_ink">#FF2B241D</color>
+    <color name="ecims_on_ink">#FFF4EFE4</color>
+    <color name="ecims_muted">#FF8A8171</color>
+    <color name="ecims_subtle">#FF5C5346</color>
+    <color name="ecims_line">#FFD8CFBD</color>
+    <color name="ecims_line2">#FFEBE3D1</color>
+    <color name="ecims_head">#FFF0EAD9</color>
+    <color name="ecims_accent">#FFC2410C</color>
+    <color name="ecims_on_accent">#FFFFFFFF</color>
+    <color name="ecims_ok_fg">#FF3F6B45</color>
+    <color name="ecims_ok_bg">#FFE8F1E4</color>
+    <color name="ecims_low_fg">#FFC2410C</color>
+    <color name="ecims_low_bg">#FFFDEADA</color>
+    <color name="ecims_out_fg">#FF8A8171</color>
+    <color name="ecims_out_bg">#FFECE7DC</color>
+    <color name="ecims_chip_text">#FF5C5346</color>
+    <color name="ecims_tab_off">#FFA39A86</color>
+    <color name="ecims_segment_bg">#FFEFE8D6</color>
+    <color name="ecims_switch_off">#FFD9D0BC</color>
+    <color name="ecims_progress_track">#FFE7DFCD</color>
+    <color name="ecims_err">#FFB3261E</color>
+    <color name="ecims_err_container">#FFFDEADA</color>
+    <color name="ecims_dark_bg">#FF1C1916</color>
+    <color name="ecims_dark_text">#FFF4EFE4</color>
+    <color name="ecims_dark_muted">#FFA39A86</color>
+    <color name="ecims_dark_line">#FF3A3228</color>
+    <color name="ecims_dark_card">#FF26211B</color>
 
-    <!-- 库存方向 -->
-    <color name="stock_in">#FF1E8E3E</color>
-    <color name="stock_out">#FFC5221F</color>
+    <!-- 强调色候选（主题覆盖 accentColor） -->
+    <color name="accent_cinnabar">#FFC2410C</color>
+    <color name="on_accent_cinnabar">#FFFFFFFF</color>
+    <color name="accent_ink">#FF2B241D</color>
+    <color name="on_accent_ink">#FFF4EFE4</color>
+    <color name="accent_green">#FF3F6B45</color>
+    <color name="on_accent_green">#FFFFFFFF</color>
+    <color name="accent_brown">#FF8A5A2B</color>
+    <color name="on_accent_brown">#FFFFFFFF</color>
+
+    <!-- 兼容旧命名：辅助状态色 -->
+    <color name="brand_primary">@color/ecims_accent</color>
+    <color name="on_brand_primary">@color/ecims_on_accent</color>
+    <color name="brand_primary_container">@color/ecims_low_bg</color>
+    <color name="on_brand_primary_container">@color/ecims_low_fg</color>
+    <color name="brand_secondary">@color/ecims_ok_fg</color>
+    <color name="stock_in">@color/ecims_ok_fg</color>
+    <color name="stock_out">@color/ecims_low_fg</color>
+
+    <!-- 扫码页固定深色（不随深浅模式变化，与设计稿一致） -->
+    <color name="scan_bg">#FF1C1916</color>
+    <color name="scan_text">#FFF4EFE4</color>
+    <color name="scan_muted">#FFA39A86</color>
+    <color name="scan_card">#FFFBF8F0</color>
+    <color name="scan_card_ink">#FF2B241D</color>
+    <color name="scan_card_muted">#FF8A8171</color>
+
+    <!-- 强调色圆点（设置页固定色票） -->
+    <color name="dot_cinnabar">#FFC2410C</color>
+    <color name="dot_ink">#FF2B241D</color>
+    <color name="dot_green">#FF3F6B45</color>
+    <color name="dot_brown">#FF8A5A2B</color>
 </resources>

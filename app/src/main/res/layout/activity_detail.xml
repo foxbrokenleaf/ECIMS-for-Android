@@ -1,292 +1,395 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface"
+    android:background="@color/ecims_bg"
+    android:orientation="vertical"
     tools:context=".ComponentDetailActivity">
 
-    <com.google.android.material.appbar.AppBarLayout
-        android:id="@+id/appBar"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
-        app:elevation="0dp">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="12dp">
 
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            app:navigationContentDescription="@string/action_cancel"
-            app:navigationIcon="@drawable/ic_arrow_back"
-            app:title="@string/detail_title" />
-    </com.google.android.material.appbar.AppBarLayout>
-
-    <ProgressBar
-        android:id="@+id/progressBar"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center" />
-
-    <androidx.core.widget.NestedScrollView
-        android:id="@+id/scrollView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:paddingBottom="24dp"
-        android:visibility="gone"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior">
-
-        <LinearLayout
-            android:id="@+id/content"
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/btnBack"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="12dp">
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingTop="4dp"
+            android:paddingBottom="8dp"
+            android:text="@string/detail_back"
+            android:textColor="@color/ecims_subtle"
+            android:textSize="13sp" />
 
-            <!-- 概要 -->
-            <com.google.android.material.card.MaterialCardView
+        <ImageButton
+            android:id="@+id/btnMore"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_icon_button"
+            android:contentDescription="@string/detail_more_desc"
+            android:foreground="?attr/selectableItemBackground"
+            android:padding="7dp"
+            android:src="@drawable/ic_more"
+            app:tint="@color/ecims_ink" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/scrollView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingBottom="24dp"
+            android:visibility="gone">
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp">
+                android:orientation="vertical">
 
+                <!-- 标题区 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:paddingStart="16dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="16dp">
 
                     <TextView
                         android:id="@+id/tvName"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
-                        tools:text="贴片电阻 10kΩ" />
+                        android:textColor="@color/ecims_ink"
+                        android:textSize="22sp"
+                        android:textStyle="bold"
+                        tools:text="STM32F103C8T6" />
 
                     <TextView
                         android:id="@+id/tvModel"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        tools:text="RC0603-10K · Yageo" />
-
-                    <com.google.android.material.chip.ChipGroup
-                        android:id="@+id/chipGroupTags"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        app:singleLine="false">
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipMount"
-                            style="@style/Widget.Material3.Chip.Assist"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checkable="false"
-                            android:clickable="false"
-                            android:focusable="false"
-                            app:ensureMinTouchTargetSize="false"
-                            tools:text="贴片" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipCategory"
-                            style="@style/Widget.Material3.Chip.Assist"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checkable="false"
-                            android:clickable="false"
-                            android:focusable="false"
-                            app:ensureMinTouchTargetSize="false"
-                            tools:text="电阻/贴片电阻" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipLowStock"
-                            style="@style/Widget.Material3.Chip.Assist"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checkable="false"
-                            android:clickable="false"
-                            android:focusable="false"
-                            android:text="@string/low_stock_badge"
-                            android:textColor="?attr/colorOnErrorContainer"
-                            android:visibility="gone"
-                            app:chipBackgroundColor="?attr/colorErrorContainer"
-                            app:ensureMinTouchTargetSize="false" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipInactive"
-                            style="@style/Widget.Material3.Chip.Assist"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checkable="false"
-                            android:clickable="false"
-                            android:focusable="false"
-                            android:text="@string/inactive_badge"
-                            android:visibility="gone"
-                            app:ensureMinTouchTargetSize="false" />
-                    </com.google.android.material.chip.ChipGroup>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- 库存 -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
+                        android:layout_marginTop="4dp"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:textColor="@color/ecims_muted"
+                        android:textSize="12.5sp"
+                        tools:text="STM32F103C8T6-CORE · 模块 · 72MHz" />
 
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/stock_current"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="bottom"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/tvStockNumber"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textAppearance="@style/TextAppearance.Material3.DisplaySmall"
-                            android:textColor="?attr/colorPrimary"
-                            tools:text="45" />
-
-                        <TextView
-                            android:id="@+id/tvStockUnit"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:layout_marginBottom="8dp"
-                            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            tools:text="个" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/containerStockMeta"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:orientation="vertical" />
+                        android:id="@+id/tvStatus"
+                        style="@style/Widget.ECIMS.StatusPill"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_pill_low"
+                        android:textColor="@color/ecims_low_fg"
+                        tools:text="偏低" />
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
 
-            <!-- 库存变动 -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp">
-
+                <!-- 信息格 2 列 × 3 行 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
                     android:orientation="horizontal"
-                    android:padding="8dp">
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnIn"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                    <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_margin="4dp"
                         android:layout_weight="1"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:paddingStart="4dp"
-                        android:paddingEnd="4dp"
-                        android:text="@string/action_in"
-                        android:textSize="13sp" />
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="10dp"
+                            android:background="@drawable/bg_card_small"
+                            android:minHeight="@dimen/detail_cell_min_height"
+                            android:orientation="vertical"
+                            android:paddingStart="11dp"
+                            android:paddingTop="9dp"
+                            android:paddingEnd="11dp"
+                            android:paddingBottom="9dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/detail_label_stock"
+                                android:textColor="@color/ecims_muted"
+                                android:textSize="10.5sp" />
+
+                            <TextView
+                                android:id="@+id/tvInfoStock"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="5dp"
+                                android:fontFamily="monospace"
+                                android:textColor="@color/ecims_ink"
+                                android:textSize="15sp"
+                                android:textStyle="bold"
+                                tools:text="23 片" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="10dp"
+                            android:background="@drawable/bg_card_small"
+                            android:minHeight="@dimen/detail_cell_min_height"
+                            android:orientation="vertical"
+                            android:paddingStart="11dp"
+                            android:paddingTop="9dp"
+                            android:paddingEnd="11dp"
+                            android:paddingBottom="9dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/detail_label_code"
+                                android:textColor="@color/ecims_muted"
+                                android:textSize="10.5sp" />
+
+                            <TextView
+                                android:id="@+id/tvInfoCode"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="5dp"
+                                android:fontFamily="monospace"
+                                android:textColor="@color/ecims_ink"
+                                android:textSize="15sp"
+                                android:textStyle="bold"
+                                tools:text="STM32F103C8T6-CORE" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_card_small"
+                            android:minHeight="@dimen/detail_cell_min_height"
+                            android:orientation="vertical"
+                            android:paddingStart="11dp"
+                            android:paddingTop="9dp"
+                            android:paddingEnd="11dp"
+                            android:paddingBottom="9dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/detail_label_updated"
+                                android:textColor="@color/ecims_muted"
+                                android:textSize="10.5sp" />
+
+                            <TextView
+                                android:id="@+id/tvInfoUpdated"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="5dp"
+                                android:fontFamily="monospace"
+                                android:textColor="@color/ecims_ink"
+                                android:textSize="15sp"
+                                android:textStyle="bold"
+                                tools:text="12-22 18:40" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <Space
+                        android:layout_width="10dp"
+                        android:layout_height="1dp" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="10dp"
+                            android:background="@drawable/bg_card_small"
+                            android:minHeight="@dimen/detail_cell_min_height"
+                            android:orientation="vertical"
+                            android:paddingStart="11dp"
+                            android:paddingTop="9dp"
+                            android:paddingEnd="11dp"
+                            android:paddingBottom="9dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/detail_label_location"
+                                android:textColor="@color/ecims_muted"
+                                android:textSize="10.5sp" />
+
+                            <TextView
+                                android:id="@+id/tvInfoLocation"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="5dp"
+                                android:fontFamily="monospace"
+                                android:textColor="@color/ecims_ink"
+                                android:textSize="15sp"
+                                android:textStyle="bold"
+                                tools:text="C-01-05" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="10dp"
+                            android:background="@drawable/bg_card_small"
+                            android:minHeight="@dimen/detail_cell_min_height"
+                            android:orientation="vertical"
+                            android:paddingStart="11dp"
+                            android:paddingTop="9dp"
+                            android:paddingEnd="11dp"
+                            android:paddingBottom="9dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/detail_label_status"
+                                android:textColor="@color/ecims_muted"
+                                android:textSize="10.5sp" />
+
+                            <TextView
+                                android:id="@+id/tvInfoStatus"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="5dp"
+                                android:textColor="@color/ecims_ink"
+                                android:textSize="13sp"
+                                android:textStyle="bold"
+                                tools:text="偏低" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_card_small"
+                            android:minHeight="@dimen/detail_cell_min_height"
+                            android:orientation="vertical"
+                            android:paddingStart="11dp"
+                            android:paddingTop="9dp"
+                            android:paddingEnd="11dp"
+                            android:paddingBottom="9dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/detail_label_safety"
+                                android:textColor="@color/ecims_muted"
+                                android:textSize="10.5sp" />
+
+                            <TextView
+                                android:id="@+id/tvInfoSafety"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="5dp"
+                                android:fontFamily="monospace"
+                                android:textColor="@color/ecims_ink"
+                                android:textSize="15sp"
+                                android:textStyle="bold"
+                                tools:text="5 块" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- 备注 -->
+                <LinearLayout
+                    android:id="@+id/noteContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="@color/ecims_card"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <View
+                        android:layout_width="3dp"
+                        android:layout_height="match_parent"
+                        android:background="?attr/accentColor" />
+
+                    <TextView
+                        android:id="@+id/tvDescription"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:lineSpacingExtra="2dp"
+                        android:paddingStart="12dp"
+                        android:paddingTop="12dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="12dp"
+                        android:textColor="@color/ecims_subtle"
+                        android:textSize="12.5sp"
+                        tools:text="价格波动大，询价后再补" />
+                </LinearLayout>
+
+                <!-- 两个主操作 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnOut"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.ECIMS.Button.Outline"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_margin="4dp"
                         android:layout_weight="1"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:paddingStart="4dp"
-                        android:paddingEnd="4dp"
-                        android:text="@string/action_out"
-                        android:textSize="13sp" />
+                        android:text="@string/action_out" />
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnAdjust"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:id="@+id/btnIn100"
+                        style="@style/Widget.ECIMS.Button.Solid"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_margin="4dp"
+                        android:layout_marginStart="10dp"
                         android:layout_weight="1"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:paddingStart="4dp"
-                        android:paddingEnd="4dp"
-                        android:text="@string/action_adjust"
-                        android:textSize="13sp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnReturn"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_margin="4dp"
-                        android:layout_weight="1"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:paddingStart="4dp"
-                        android:paddingEnd="4dp"
-                        android:text="@string/action_return"
-                        android:textSize="13sp" />
+                        android:text="@string/detail_in_100" />
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
 
-            <!-- 参数 -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp">
-
+                <!-- 参数 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="@drawable/bg_card"
                     android:orientation="vertical"
                     android:padding="16dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:letterSpacing="0.04"
                         android:text="@string/section_specs"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+                        android:textColor="@color/ecims_muted"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
                     <LinearLayout
                         android:id="@+id/containerSpecs"
@@ -294,15 +397,6 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:orientation="vertical" />
-
-                    <TextView
-                        android:id="@+id/tvDescription"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                        android:visibility="gone"
-                        tools:text="通用贴片电阻" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -312,43 +406,33 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnDatasheet"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            style="@style/Widget.ECIMS.Button.Outline"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
                             android:text="@string/action_datasheet"
-                            android:textSize="13sp"
+                            android:textSize="12sp"
                             android:visibility="gone" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnImage"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            style="@style/Widget.ECIMS.Button.Outline"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
                             android:text="@string/action_image"
-                            android:textSize="13sp"
+                            android:textSize="12sp"
                             android:visibility="gone" />
                     </LinearLayout>
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
 
-            <!-- 流水 -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutlineVariant"
-                app:strokeWidth="1dp">
-
+                <!-- 库存流水 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="@drawable/bg_card"
                     android:orientation="vertical"
                     android:padding="16dp">
 
@@ -362,15 +446,18 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:letterSpacing="0.04"
                             android:text="@string/records_title"
-                            android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+                            android:textColor="@color/ecims_muted"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/tvRecordsCount"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textColor="@color/ecims_muted"
+                            android:textSize="11sp"
                             tools:text="共 32 条" />
                     </LinearLayout>
 
@@ -387,42 +474,57 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="@string/records_none"
-                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textColor="@color/ecims_muted"
+                        android:textSize="12sp"
                         android:visibility="gone" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnMoreRecords"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        style="@style/Widget.ECIMS.Button.Outline"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="@string/records_load_more"
+                        android:textSize="12sp"
                         android:visibility="gone" />
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
 
-            <TextView
-                android:id="@+id/tvUid"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="?attr/selectableItemBackground"
-                android:padding="8dp"
-                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textIsSelectable="true"
-                tools:text="UID：e001a0e7-07c8-400d-863b-22ab15f605ac" />
+                <TextView
+                    android:id="@+id/tvUid"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:padding="8dp"
+                    android:textColor="@color/ecims_muted"
+                    android:textIsSelectable="true"
+                    android:textSize="11sp"
+                    tools:text="UID：e001a0e7-07c8-400d-863b-22ab15f605ac" />
 
-            <TextView
-                android:id="@+id/tvAudit"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                tools:text="创建：admin · 2026-11-01 09:30\n更新：2026-12-02 21:00" />
-        </LinearLayout>
-    </androidx.core.widget.NestedScrollView>
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+                <TextView
+                    android:id="@+id/tvAudit"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:padding="8dp"
+                    android:textColor="@color/ecims_muted"
+                    android:textSize="11sp"
+                    tools:text="创建：admin · 2026-11-01 09:30" />
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
+        <ProgressBar
+            android:id="@+id/progressBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center" />
+    </FrameLayout>
+
+    <include
+        layout="@layout/view_tabbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+</LinearLayout>

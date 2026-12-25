@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 横屏平板使用 6 列表格 + 右侧常驻助手 -->
+    <bool name="wide_screen">false</bool>
+</resources>

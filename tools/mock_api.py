@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """ECIMS 移动端 API 的本地 mock 服务（联调 / 演示 / 无 Django 环境时使用）。
 
-按 ``ECIMS-移动端API文档.md``（2026-12-03 版）第 4 章实现 v1 的全部接口，
+按 ``ECIMS-移动端API文档.md``（2026-12-25 版）第 4 章实现移动端 App 使用的 v1 接口
+（认证 / 用户 / 品类 / 元件 / 库存 / 申请 / 标签 / 导出 / AI 配置与对话；不含第 10 章 BOM），
 数据全部在内存里，重启即恢复初始状态。默认监听 127.0.0.1:8008：
 
     python tools/mock_api.py --port 8008
@@ -31,6 +32,7 @@
   共享字符串、数字单元格），不支持复杂样式/公式；
 - 附件（datasheet / image）只保存在内存中，供 URL 回读，重启后丢失；
 - logout 不会吊销固定 token；用户密码校验简化为「长度 ≥ 8 位」；
+- AI 配置与对话在本地模拟：不调用外部模型，回答会引用种子库存数据；model 为 fail 时模拟 502；
 - 数据量大时分页与筛选在内存里完成，适合演示而非压测。
 """
 
@@ -260,7 +262,12 @@ COMPONENTS = [
         "tolerance": "1%",
         "voltage_rating": "50V",
         "power_rating": "0.1W",
-        "extra_specs": {"温度系数": "±100ppm", "工作温度": "-55℃~+155℃"},
+        "extra_specs": {
+            "温度系数": "±100ppm",
+            "工作温度": "-55℃~+155℃",
+            # 模拟历史数据里出现数组的情况，客户端必须能安全解析
+            "温度范围": ["-55℃", "+155℃"],
+        },
         "stock_quantity": 50,
         "safety_stock": 20,
         "unit": "个",
@@ -567,6 +574,18 @@ PRINT_RECORDS = [
 
 UPLOADS = {}
 CURRENT_USER = {"user": USERS[0]}
+
+# 每个用户独立的 AI 配置（api_key 只保存在内存里，GET 不返回明文）
+AI_CONFIGS = {}
+AI_CONFIG_DEFAULTS = {
+    "api_base_url": "",
+    "api_key": "",
+    "model": "",
+    "is_active": True,
+    "temperature": 0.3,
+    "max_tokens": 800,
+    "timeout": 30,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -1838,6 +1857,9 @@ ROUTES = [
     (re.compile(r"^/api/v1/labels/history/$"), {"GET": "label_history"}),
     (re.compile(r"^/api/v1/labels/export/components/$"),
      {"GET": "label_export_components"}),
+    (re.compile(r"^/api/v1/ai/config/$"),
+     {"GET": "ai_config", "POST": "ai_config", "PUT": "ai_config", "PATCH": "ai_config"}),
+    (re.compile(r"^/api/v1/ai/chat/$"), {"POST": "ai_chat"}),
     (re.compile(r"^/media/(datasheet|image)/(\d+)/[^/]*$"), {"GET": "media_file"}),
 ]
 
@@ -1877,12 +1899,90 @@ ENDPOINT_INDEX = {
     "label_history": "/api/v1/labels/history/",
     "label_export_components": "/api/v1/labels/export/components/",
     "label_export_history": "/api/v1/labels/history/export/",
+    "ai_config": "/api/v1/ai/config/",
+    "ai_chat": "/api/v1/ai/chat/",
 }
+
+
+def ai_config_for(user: dict) -> dict:
+    config = AI_CONFIGS.get(user["id"])
+    if config is None:
+        config = dict(AI_CONFIG_DEFAULTS)
+        AI_CONFIGS[user["id"]] = config
+    return config
+
+
+def ai_configured(config: dict) -> bool:
+    return bool(
+        config.get("is_active")
+        and str(config.get("api_base_url") or "").strip()
+        and str(config.get("model") or "").strip()
+    )
+
+
+def ai_config_payload(config: dict) -> dict:
+    return {
+        "configured": ai_configured(config),
+        "api_base_url": config.get("api_base_url", ""),
+        "model": config.get("model", ""),
+        "has_key": bool(config.get("api_key")),
+        "is_active": bool(config.get("is_active")),
+        "temperature": config.get("temperature", 0.3),
+        "max_tokens": config.get("max_tokens", 800),
+        "timeout": config.get("timeout", 30),
+    }
+
+
+def build_ai_answer(message: str, history: list, config: dict) -> str:
+    """不调用外部模型的本地演示回答；尽量引用真实库存数据，便于 App 联调。"""
+    active = [c for c in COMPONENTS if c.get("is_active")]
+    low = [c for c in active if c["stock_quantity"] <= c["safety_stock"]]
+    out = [c for c in active if c["stock_quantity"] <= 0]
+    parts = [
+        "（本地 mock AI 演示，未连接外部模型）当前启用元件 {} 个，"
+        "低库存 {} 个，缺货 {} 个。".format(len(active), len(low), len(out))
+    ]
+    lowered = message.lower()
+    tokens = [token for token in re.split(r"[\s，。？！,?！；;]+", lowered) if len(token) >= 2]
+    matches = []
+    for component in active:
+        haystack = "{} {}".format(
+            component.get("name", ""), component.get("model_number", "")).lower()
+        if any(token in haystack for token in tokens):
+            matches.append(component)
+    if matches:
+        lines = []
+        for component in matches[:3]:
+            lines.append("{}（{}）：当前库存 {} {}".format(
+                component["name"], component["model_number"],
+                component["stock_quantity"], component["unit"]))
+        parts.append("匹配到的元件：" + "；".join(lines) + "。")
+
+    if any(keyword in message for keyword in ("低库存", "补货", "建议", "快用完")):
+        if low:
+            names = ["{} {}（库存 {}）".format(
+                item["name"], item["model_number"], item["stock_quantity"])
+                for item in low[:5]]
+            parts.append("建议优先补充：" + "、".join(names) + "。")
+        else:
+            parts.append("当前没有低库存元件。")
+    if "缺货" in message or "用完" in message:
+        if out:
+            names = ["{} {}".format(item["name"], item["model_number"])
+                     for item in out[:5]]
+            parts.append("当前缺货：" + "、".join(names) + "。")
+        else:
+            parts.append("当前没有缺货元件。")
+    if "bom" in lowered:
+        parts.append("本地 mock 未实现 BOM 接口，无法分析 BOM 缺口；真实后端会由服务端附带最近 3 个 BOM 的缺口上下文。")
+    if history:
+        parts.append("本次请求已携带历史消息 {} 条。".format(len(history)))
+    return "\n".join(parts)
 
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "ECIMS-Mock/2.0"
+    server_version = "ECIMS-Mock/2.1"
 
     # ---------------------------------------------------------------- 基础
     def log_message(self, fmt, *args):
@@ -2130,6 +2230,112 @@ class Handler(BaseHTTPRequestHandler):
         if user is None:
             return
         self.send_json(200, user_payload(user))
+
+    # ---------------------------------------------------------------- AI 助手
+    def ai_config(self, match, query) -> None:
+        user = self.require_auth()
+        if user is None:
+            return
+        config = ai_config_for(user)
+        if self.method == "GET":
+            self.send_json(200, ai_config_payload(config))
+            return
+        fields = self.fields_or_error()
+        if fields is None:
+            return
+
+        candidate = dict(config)
+        errors = {}
+        if "api_base_url" in fields:
+            base = _text(fields.get("api_base_url")).rstrip("/")
+            if base and not (base.startswith("http://") or base.startswith("https://")):
+                errors["api_base_url"] = _json({
+                    "message": "接口地址必须以 http:// 或 https:// 开头。",
+                    "code": "invalid",
+                })
+            candidate["api_base_url"] = base
+        if "model" in fields:
+            candidate["model"] = _text(fields.get("model"))
+        if "api_key" in fields:
+            key = _text(fields.get("api_key"))
+            if key:
+                candidate["api_key"] = key
+        if _truthy(fields.get("clear_key")):
+            candidate["api_key"] = ""
+        if "is_active" in fields:
+            candidate["is_active"] = _truthy(fields.get("is_active"))
+
+        number_rules = (
+            ("temperature", 0.0, 2.0, float, "请输入 0 到 2 之间的数字。"),
+            ("max_tokens", 1, 4000, int, "请输入 1 到 4000 之间的整数。"),
+            ("timeout", 1, 120, int, "请输入 1 到 120 之间的整数。"),
+        )
+        for key, minimum, maximum, cast, message in number_rules:
+            if key not in fields:
+                continue
+            try:
+                value = cast(str(fields.get(key)).strip())
+            except (TypeError, ValueError):
+                errors[key] = _json({"message": message, "code": "invalid"})
+                continue
+            if value < minimum or value > maximum:
+                errors[key] = _json({"message": message, "code": "invalid"})
+            else:
+                candidate[key] = value
+
+        if candidate.get("is_active"):
+            if not candidate.get("api_base_url") and "api_base_url" not in errors:
+                errors["api_base_url"] = _json({
+                    "message": "启用时需要填写接口地址。", "code": "required"})
+            if not candidate.get("model") and "model" not in errors:
+                errors["model"] = _json({
+                    "message": "启用时需要填写模型。", "code": "required"})
+        if errors:
+            self.validation_error(errors)
+            return
+
+        AI_CONFIGS[user["id"]] = candidate
+        self.send_json(200, ai_config_payload(candidate))
+
+    def ai_chat(self, match, query) -> None:
+        user = self.require_auth()
+        if user is None:
+            return
+        fields = self.fields_or_error()
+        if fields is None:
+            return
+        message = fields.get("message")
+        if not isinstance(message, str) or not message.strip():
+            self.error(400, "请提供 message。", "no_message")
+            return
+        if len(message) > 4000:
+            self.error(502, "问题过长，当前实现直接返回 ai_error。", "ai_error")
+            return
+        config = ai_config_for(user)
+        if not ai_configured(config):
+            self.error(503, "当前账号未配置可用的 AI 接口。", "ai_not_configured")
+            return
+        if str(config.get("model", "")).lower() == "fail":
+            self.error(502, "模拟 AI 服务调用失败。", "ai_error")
+            return
+        raw_history = fields.get("history") or []
+        history = []
+        if isinstance(raw_history, list):
+            for item in raw_history[-20:]:
+                if (isinstance(item, dict)
+                        and item.get("role") in ("user", "assistant")
+                        and _text(item.get("content"))):
+                    history.append(item)
+        answer = build_ai_answer(message, history, config)
+        prompt_tokens = len(message) + sum(len(_text(item.get("content"))) for item in history)
+        self.send_json(200, {
+            "answer": answer,
+            "model": config.get("model", ""),
+            "usage": {
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": max(1, len(answer) // 2),
+            },
+        })
 
     # ---------------------------------------------------------------- 概览 / 用户
     def dashboard(self, match, query) -> None:

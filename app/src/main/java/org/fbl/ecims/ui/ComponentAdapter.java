@@ -1,18 +1,24 @@
 package org.fbl.ecims.ui;
 
+import android.content.Context;
+import android.content.res.Resources;
+import android.graphics.Typeface;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.fbl.ecims.R;
+import org.fbl.ecims.data.AppSettings;
 import org.fbl.ecims.databinding.ItemComponentBinding;
 import org.fbl.ecims.databinding.ItemLoadingBinding;
 import org.fbl.ecims.model.Component;
 import org.fbl.ecims.util.Format;
+import org.fbl.ecims.util.ThemeColors;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,8 +28,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 元件列表适配器；末位可显示「加载更多」页脚。
- * 支持长按进入多选（批量删除）：选中状态由适配器维护，界面通过回调刷新计数。
+ * 元件表适配器。
+ * 手机显示 3 列（名称/规格、库位、库存），横屏平板追加编号、状态、更新时间；
+ * 长按进入多选（批量删除）；末位可显示「加载更多」页脚。
  */
 public class ComponentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
@@ -232,46 +239,111 @@ public class ComponentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
         }
 
         void bind(final Component component, final ComponentAdapter adapter) {
-            binding.tvName.setText(Format.text(component.name));
-            binding.tvModel.setText(buildModelLine(component));
-            binding.tvMeta.setText(buildMetaLine(component));
-            binding.tvStock.setText(binding.getRoot().getContext()
-                    .getString(R.string.list_stock_format, component.stockQuantity, component.unitOrEmpty()));
+            Context context = binding.getRoot().getContext();
+            Resources resources = context.getResources();
+            boolean wide = resources.getBoolean(R.bool.wide_screen);
+            boolean compact = AppSettings.compact(context);
 
-            int stockColor = ContextCompat.getColor(binding.getRoot().getContext(),
-                    component.lowStock ? R.color.stock_out : R.color.brand_primary);
+            binding.tvName.setText(nameOrModel(component));
+            binding.tvSpec.setText(buildSpecLine(component));
+            binding.tvLocation.setText(Format.text(component.storageLocation));
+            binding.tvCode.setText(Format.text(component.modelNumber));
+            binding.tvStock.setText(String.valueOf(component.stockQuantity));
+            binding.tvStockUnit.setText(component.unitOrEmpty());
+            binding.tvStockUnit.setVisibility(component.unitOrEmpty().isEmpty()
+                    ? View.GONE : View.VISIBLE);
+            binding.tvTime.setText(Format.shortDateTime(component.updatedAt));
+
+            int ink = ThemeColors.ink(context);
+            int accent = ThemeColors.accent(context);
+            int muted = ThemeColors.muted(context);
+            int stockColor = component.stockQuantity <= 0
+                    ? muted : (component.lowStock ? accent : ink);
             binding.tvStock.setTextColor(stockColor);
 
-            binding.chipLowStock.setVisibility(component.lowStock ? View.VISIBLE : View.GONE);
+            binding.tvCode.setVisibility(wide ? View.VISIBLE : View.GONE);
+            binding.statusContainer.setVisibility(wide ? View.VISIBLE : View.GONE);
+            binding.tvTime.setVisibility(wide ? View.VISIBLE : View.GONE);
+            bindStatus(component);
 
-            if (component.storageLocation == null || component.storageLocation.trim().isEmpty()) {
-                binding.tvLocation.setVisibility(View.GONE);
-            } else {
-                binding.tvLocation.setVisibility(View.VISIBLE);
-                binding.tvLocation.setText(component.storageLocation);
+            // 紧凑模式：缩短行高与上下留白
+            int minHeight = resources.getDimensionPixelSize(R.dimen.list_row_min_height);
+            int verticalPadding = resources.getDimensionPixelSize(R.dimen.list_row_padding_vertical);
+            if (compact) {
+                minHeight = Math.max(minHeight - dp(resources, 12), dp(resources, 44));
+                verticalPadding = dp(resources, 5);
             }
+            binding.getRoot().setMinimumHeight(minHeight);
+            binding.getRoot().setPadding(
+                    binding.getRoot().getPaddingLeft(), verticalPadding,
+                    binding.getRoot().getPaddingRight(), verticalPadding);
 
             boolean selecting = adapter.isSelectionMode();
             binding.checkbox.setVisibility(selecting ? View.VISIBLE : View.GONE);
             binding.checkbox.setChecked(selecting && adapter.isSelected(component.id));
 
+            binding.getRoot().setContentDescription(buildAccessibility(component));
             binding.getRoot().setOnClickListener(view -> adapter.onItemClicked(component));
             binding.getRoot().setOnLongClickListener(view -> adapter.onItemLongClicked(component));
         }
 
-        private static String buildModelLine(Component component) {
+        private void bindStatus(Component component) {
+            TextView status = binding.tvStatus;
+            if (component.stockQuantity <= 0) {
+                status.setText(R.string.status_out);
+                status.setBackgroundResource(R.drawable.bg_pill_out);
+                status.setTextColor(ThemeColors.outFg(binding.getRoot().getContext()));
+            } else if (component.lowStock) {
+                status.setText(R.string.status_low);
+                status.setBackgroundResource(R.drawable.bg_pill_low);
+                status.setTextColor(ThemeColors.lowFg(binding.getRoot().getContext()));
+            } else {
+                status.setText(R.string.status_ok);
+                status.setBackgroundResource(R.drawable.bg_pill_ok);
+                status.setTextColor(ThemeColors.okFg(binding.getRoot().getContext()));
+            }
+            status.setTypeface(Typeface.DEFAULT_BOLD);
+        }
+
+        private static String nameOrModel(Component component) {
+            if (component.name != null && !component.name.trim().isEmpty()) {
+                return component.name.trim();
+            }
+            if (component.modelNumber != null && !component.modelNumber.trim().isEmpty()) {
+                return component.modelNumber.trim();
+            }
+            return Format.EMPTY;
+        }
+
+        /**
+         * 表格第二行：封装 · 参数值 · 精度（缺失时退到型号 / 品类），与设计稿一致。
+         */
+        private static String buildSpecLine(Component component) {
             StringBuilder builder = new StringBuilder();
-            appendPart(builder, component.modelNumber);
-            appendPart(builder, component.manufacturer);
+            appendPart(builder, component.pkg);
+            appendPart(builder, component.value);
+            appendPart(builder, component.tolerance);
+            if (builder.length() == 0) {
+                appendPart(builder, component.modelNumber);
+            }
+            if (builder.length() == 0) {
+                appendPart(builder, component.categoryPath());
+            }
             return builder.length() == 0 ? Format.EMPTY : builder.toString();
         }
 
-        private static String buildMetaLine(Component component) {
+        private static String buildAccessibility(Component component) {
             StringBuilder builder = new StringBuilder();
-            appendPart(builder, component.categoryPath());
-            appendPart(builder, component.pkg);
-            appendPart(builder, component.mountTypeDisplay);
-            return builder.length() == 0 ? Format.EMPTY : builder.toString();
+            builder.append(nameOrModel(component));
+            String spec = buildSpecLine(component);
+            if (!Format.EMPTY.equals(spec)) {
+                builder.append(' ').append(spec);
+            }
+            builder.append(' ').append(component.stockQuantity);
+            if (!component.unitOrEmpty().isEmpty()) {
+                builder.append(' ').append(component.unitOrEmpty());
+            }
+            return builder.toString();
         }
 
         private static void appendPart(StringBuilder builder, String value) {
@@ -282,6 +354,11 @@ public class ComponentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
                 builder.append(" · ");
             }
             builder.append(value.trim());
+        }
+
+        private static int dp(Resources resources, int value) {
+            return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP,
+                    value, resources.getDisplayMetrics()));
         }
     }
 

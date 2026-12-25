@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="22dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="22dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/home_sort_label"
+            android:textAppearance="@style/TextAppearance.ECIMS.SectionLabel" />
+
+        <RadioGroup
+            android:id="@+id/rgSort"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp">
+
+            <com.google.android.material.radiobutton.MaterialRadioButton
+                android:id="@+id/rbSortDefault"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/home_sort_default" />
+
+            <com.google.android.material.radiobutton.MaterialRadioButton
+                android:id="@+id/rbSortName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/home_sort_name" />
+
+            <com.google.android.material.radiobutton.MaterialRadioButton
+                android:id="@+id/rbSortStockAsc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/home_sort_stock_asc" />
+
+            <com.google.android.material.radiobutton.MaterialRadioButton
+                android:id="@+id/rbSortStockDesc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/home_sort_stock_desc" />
+        </RadioGroup>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/home_mount_label"
+            android:textAppearance="@style/TextAppearance.ECIMS.SectionLabel" />
+
+        <RadioGroup
+            android:id="@+id/rgMount"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp">
+
+            <com.google.android.material.radiobutton.MaterialRadioButton
+                android:id="@+id/rbMountAll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/home_mount_all" />
+
+            <com.google.android.material.radiobutton.MaterialRadioButton
+                android:id="@+id/rbMountSmd"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/home_mount_smd" />
+
+            <com.google.android.material.radiobutton.MaterialRadioButton
+                android:id="@+id/rbMountTht"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/home_mount_tht" />
+
+            <com.google.android.material.radiobutton.MaterialRadioButton
+                android:id="@+id/rbMountOther"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/home_mount_other" />
+        </RadioGroup>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/home_sort_hint"
+            android:textColor="@color/ecims_muted"
+            android:textSize="11sp" />
+    </LinearLayout>
+</ScrollView>

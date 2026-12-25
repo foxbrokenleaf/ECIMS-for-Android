@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 首页筛选胶囊：自定义 TextView，选中 = 墨底浅字 -->
+    <style name="Widget.ECIMS.FilterChip" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_chip</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">11dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingEnd">11dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:textColor">@color/chip_text</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <!-- 表格行里的状态胶囊 -->
+    <style name="Widget.ECIMS.StatusPill" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingBottom">2dp</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- 首页/数据页等大标题 -->
+    <style name="TextAppearance.ECIMS.PageTitle" parent="">
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/ecims_ink</item>
+    </style>
+
+    <style name="TextAppearance.ECIMS.SectionLabel" parent="">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/ecims_muted</item>
+        <item name="android:letterSpacing">0.06</item>
+    </style>
+
+    <!-- 旧页面里的 MaterialCardView 也统一成设计稿的纸质卡片 -->
+    <style name="Widget.ECIMS.Card" parent="Widget.Material3.CardView.Outlined">
+        <item name="cardBackgroundColor">@color/ecims_card</item>
+        <item name="strokeColor">@color/ecims_line</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="cardCornerRadius">10dp</item>
+    </style>
+
+    <!-- 账户页的菜单行 -->
+    <style name="Widget.ECIMS.AccountRow" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">46dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:foreground">?attr/selectableItemBackground</item>
+    </style>
+
+    <style name="Widget.ECIMS.AccountRowLabel" parent="">
+        <item name="android:textColor">@color/ecims_ink</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="Widget.ECIMS.AccountRowValue" parent="">
+        <item name="android:textColor">@color/ecims_muted</item>
+        <item name="android:textSize">11.5sp</item>
+    </style>
+</resources>

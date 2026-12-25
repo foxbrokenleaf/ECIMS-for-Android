@@ -11,6 +11,10 @@ import static org.junit.Assert.fail;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import org.fbl.ecims.model.AiChatMessage;
+import org.fbl.ecims.model.AiChatResponse;
+import org.fbl.ecims.model.AiConfig;
+import org.fbl.ecims.model.AiConfigUpdate;
 import org.fbl.ecims.model.BulkCategoryResult;
 import org.fbl.ecims.model.BulkDeleteResult;
 import org.fbl.ecims.model.Category;
@@ -316,8 +320,32 @@ public class ApiClientTest {
         assertEquals(20, component.safetyStock);
         assertFalse(component.lowStock);
         assertTrue(component.active);
-        assertEquals("±100ppm", component.extraSpecs.get("温度系数"));
+        assertEquals("±100ppm", component.extraSpecs.getAsJsonObject()
+                .get("温度系数").getAsString());
         assertEquals("电阻/贴片电阻", component.categoryPath());
+    }
+
+    @Test
+    public void extraSpecsAcceptsArrayAndObjectValues() throws Exception {
+        String component = COMPONENT_JSON.replace(
+                "\"extra_specs\":{\"温度系数\":\"±100ppm\"}",
+                "\"extra_specs\":{\"温度系数\":\"±100ppm\","
+                        + "\"温度范围\":[\"-55℃\",\"+155℃\"],"
+                        + "\"封装参数\":{\"长度\":\"1.6mm\"},\"备注\":null}");
+        server.reply(200, "{\"count\":1,\"page\":1,\"pages\":1,"
+                + "\"page_size\":20,\"results\":[" + component + "]}");
+
+        Page<Component> page = client().components(new ComponentQuery());
+
+        JsonObject extras = page.results.get(0).extraSpecs.getAsJsonObject();
+        assertEquals("±100ppm", extras.get("温度系数").getAsString());
+        assertTrue(extras.get("温度范围").isJsonArray());
+        assertEquals("-55℃", extras.get("温度范围").getAsJsonArray()
+                .get(0).getAsString());
+        assertTrue(extras.get("封装参数").isJsonObject());
+        assertEquals("1.6mm", extras.get("封装参数").getAsJsonObject()
+                .get("长度").getAsString());
+        assertTrue(extras.get("备注").isJsonNull());
     }
 
     @Test
@@ -863,5 +891,121 @@ public class ApiClientTest {
             assertEquals("protected", e.getCode());
             assertTrue(e.userMessage().contains("无法删除"));
         }
+    }
+
+    // ------------------------------------------------------------------ AI 助手
+
+    @Test
+    public void aiConfigReadsAndSaves() throws Exception {
+        server.reply(200, "{"
+                + "\"configured\":true,"
+                + "\"api_base_url\":\"https://api.deepseek.com/v1\","
+                + "\"model\":\"deepseek-chat\","
+                + "\"has_key\":true,"
+                + "\"is_active\":true,"
+                + "\"temperature\":0.3,"
+                + "\"max_tokens\":800,"
+                + "\"timeout\":30"
+                + "}");
+        AiConfig config = client().aiConfig();
+
+        assertEquals("/api/v1/ai/config/", lastRequest().path);
+        assertEquals("GET", lastRequest().method);
+        assertEquals("Bearer " + TOKEN, lastRequest().header("authorization"));
+        assertTrue(config.configured);
+        assertTrue(config.hasKey);
+        assertEquals("https://api.deepseek.com/v1", config.apiBaseUrl);
+        assertEquals("deepseek-chat", config.model);
+        assertEquals(0.3, config.temperature, 0.0001);
+        assertEquals(800, config.maxTokens);
+        assertEquals(30, config.timeout);
+
+        AiConfigUpdate update = AiConfigUpdate.from(config);
+        update.apiKey = "sk-new-key";
+        update.active = true;
+        server.reply(200, "{\"configured\":true,\"api_base_url\":"
+                + "\"https://api.deepseek.com/v1\",\"model\":\"deepseek-chat\","
+                + "\"has_key\":true,\"is_active\":true,\"temperature\":0.3,"
+                + "\"max_tokens\":800,\"timeout\":30}");
+        AiConfig saved = client().saveAiConfig(update);
+
+        assertEquals("POST", lastRequest().method);
+        assertEquals("/api/v1/ai/config/", lastRequest().path);
+        JsonObject body = json(lastRequest().body);
+        assertEquals("https://api.deepseek.com/v1", body.get("api_base_url").getAsString());
+        assertEquals("deepseek-chat", body.get("model").getAsString());
+        assertEquals("sk-new-key", body.get("api_key").getAsString());
+        assertTrue(body.get("is_active").getAsBoolean());
+        assertFalse(body.has("clear_key"));
+        assertTrue(saved.hasKey);
+
+        AiConfigUpdate clear = AiConfigUpdate.from(config);
+        clear.apiKey = "";
+        clear.active = false;
+        clear.clearKey = true;
+        server.reply(200, "{\"configured\":false,\"api_base_url\":\"\","
+                + "\"model\":\"deepseek-chat\",\"has_key\":false,"
+                + "\"is_active\":false,\"temperature\":0.3,"
+                + "\"max_tokens\":800,\"timeout\":30}");
+        client().saveAiConfig(clear);
+
+        JsonObject clearBody = json(lastRequest().body);
+        assertTrue(clearBody.get("clear_key").getAsBoolean());
+        assertFalse(clearBody.has("api_key"));
+        assertFalse(clearBody.get("is_active").getAsBoolean());
+    }
+
+    @Test
+    public void aiChatSendsLastTwentyValidHistoryMessages() throws Exception {
+        server.reply(200, "{"
+                + "\"answer\":\"建议优先补充低库存元件。\","
+                + "\"model\":\"deepseek-chat\","
+                + "\"usage\":{\"prompt_tokens\":1000,\"completion_tokens\":300}"
+                + "}");
+        List<AiChatMessage> history = new java.util.ArrayList<>();
+        history.add(new AiChatMessage("system", "不应发送"));
+        for (int index = 0; index < 24; index++) {
+            history.add(new AiChatMessage(index % 2 == 0 ? "user" : "assistant",
+                    "历史消息 " + index));
+        }
+        history.add(new AiChatMessage("user", "   "));
+
+        AiChatResponse response = client().aiChat("分析当前低库存，给出补货建议", history);
+
+        assertEquals("POST", lastRequest().method);
+        assertEquals("/api/v1/ai/chat/", lastRequest().path);
+        assertEquals("Bearer " + TOKEN, lastRequest().header("authorization"));
+        JsonObject body = json(lastRequest().body);
+        assertEquals("分析当前低库存，给出补货建议", body.get("message").getAsString());
+        assertTrue(body.has("history"));
+        JsonObject firstHistory = body.getAsJsonArray("history").get(0).getAsJsonObject();
+        assertEquals(20, body.getAsJsonArray("history").size());
+        assertEquals("user", firstHistory.get("role").getAsString());
+        assertEquals("历史消息 4", firstHistory.get("content").getAsString());
+        for (int index = 0; index < body.getAsJsonArray("history").size(); index++) {
+            JsonObject item = body.getAsJsonArray("history").get(index).getAsJsonObject();
+            assertTrue("user".equals(item.get("role").getAsString())
+                    || "assistant".equals(item.get("role").getAsString()));
+        }
+        assertEquals("建议优先补充低库存元件。", response.answer);
+        assertEquals("deepseek-chat", response.model);
+        assertEquals(Integer.valueOf(1000), response.usage.promptTokens);
+        assertEquals(Integer.valueOf(300), response.usage.completionTokens);
+    }
+
+    @Test
+    public void aiChatNotConfiguredIsExposed() {
+        server.reply(503, "{\"detail\":\"当前账号未配置可用的 AI 接口。\","
+                + "\"code\":\"ai_not_configured\"}");
+        try {
+            client().aiChat("当前库存多少？", null);
+            fail("应当抛出 ApiException");
+        } catch (ApiException e) {
+            assertEquals(503, e.getHttpStatus());
+            assertEquals("ai_not_configured", e.getCode());
+            assertTrue(e.userMessage().contains("未配置"));
+        }
+        JsonObject body = json(lastRequest().body);
+        assertFalse(body.has("history"));
     }
 }

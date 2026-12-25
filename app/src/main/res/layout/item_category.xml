@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="5dp"
+    android:background="@drawable/bg_card"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
+    android:minHeight="92dp"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:id="@+id/tvBadge"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:background="@drawable/bg_category_badge"
+        android:gravity="center"
+        android:maxLines="1"
+        android:textColor="?attr/accentColor"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        tools:text="IC" />
+
+    <TextView
+        android:id="@+id/tvName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/ecims_ink"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        tools:text="电阻" />
+
+    <TextView
+        android:id="@+id/tvCount"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:textColor="@color/ecims_muted"
+        android:textSize="11sp"
+        tools:text="128 种" />
+</LinearLayout>

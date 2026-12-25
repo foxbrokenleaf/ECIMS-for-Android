@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="page_gutter">26dp</dimen>
+    <dimen name="topbar_padding_top">16dp</dimen>
+    <dimen name="topbar_padding_bottom">10dp</dimen>
+
+    <dimen name="list_row_min_height">57dp</dimen>
+    <dimen name="list_row_padding_vertical">7dp</dimen>
+    <dimen name="list_row_padding_horizontal">26dp</dimen>
+    <dimen name="list_header_padding_horizontal">26dp</dimen>
+    <dimen name="list_col_location_width">130dp</dimen>
+    <dimen name="list_col_qty_width">90dp</dimen>
+</resources>

@@ -1,125 +1,141 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/card"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="12dp"
-    android:layout_marginTop="4dp"
-    android:layout_marginEnd="12dp"
-    android:layout_marginBottom="8dp"
+    android:background="@color/ecims_card"
     android:clickable="true"
     android:focusable="true"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="0dp"
-    app:strokeColor="?attr/colorOutlineVariant"
-    app:strokeWidth="1dp">
+    android:foreground="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/list_row_min_height"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/list_row_padding_horizontal"
+    android:paddingTop="@dimen/list_row_padding_vertical"
+    android:paddingEnd="@dimen/list_row_padding_horizontal"
+    android:paddingBottom="@dimen/list_row_padding_vertical">
+
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/checkbox"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="2dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="gone"
+        tools:visibility="visible" />
+
+    <TextView
+        android:id="@+id/tvCode"
+        android:layout_width="@dimen/list_col_code_width"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:fontFamily="monospace"
+        android:maxLines="1"
+        android:singleLine="true"
+        android:textColor="@color/ecims_muted"
+        android:textSize="11.5sp"
+        android:visibility="gone"
+        tools:text="IC-002"
+        tools:visibility="visible" />
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="14dp">
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/checkbox"
+        <TextView
+            android:id="@+id/tvName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:textColor="@color/ecims_ink"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            tools:text="STM32F103C8T6" />
+
+        <TextView
+            android:id="@+id/tvSpec"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:textColor="@color/ecims_muted"
+            android:textSize="11.5sp"
+            tools:text="LQFP-48 · 72MHz" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvLocation"
+        android:layout_width="@dimen/list_col_location_width"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:fontFamily="monospace"
+        android:maxLines="1"
+        android:singleLine="true"
+        android:textColor="@color/ecims_muted"
+        android:textSize="12.5sp"
+        tools:text="C-01-05" />
+
+    <LinearLayout
+        android:layout_width="@dimen/list_col_qty_width"
+        android:layout_height="wrap_content"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvStock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:layout_marginEnd="4dp"
-            android:clickable="false"
-            android:focusable="false"
-            android:visibility="gone"
-            tools:visibility="visible" />
+            android:fontFamily="monospace"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:textColor="@color/ecims_ink"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            tools:text="23" />
 
-        <LinearLayout
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/tvStockUnit"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/tvName"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="2"
-                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                    tools:text="贴片电阻 10kΩ" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipLowStock"
-                    style="@style/Widget.Material3.Chip.Assist"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:checkable="false"
-                    android:clickable="false"
-                    android:focusable="false"
-                    android:text="@string/low_stock_badge"
-                    android:textColor="?attr/colorOnErrorContainer"
-                    android:visibility="gone"
-                    app:chipBackgroundColor="?attr/colorErrorContainer"
-                    app:chipMinHeight="24dp"
-                    app:ensureMinTouchTargetSize="false" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/tvModel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                tools:text="RC0603-10K · Yageo" />
-
-            <TextView
-                android:id="@+id/tvMeta"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                tools:text="电阻/贴片电阻 · 0603 · 贴片" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/tvStock"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
-                    android:textColor="?attr/colorPrimary"
-                    tools:text="库存 45 个" />
-
-                <TextView
-                    android:id="@+id/tvLocation"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    tools:text="A柜-3层-05格" />
-            </LinearLayout>
-        </LinearLayout>
+            android:layout_marginStart="3dp"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:textColor="@color/ecims_muted"
+            android:textSize="11sp"
+            tools:text="片" />
     </LinearLayout>
-</com.google.android.material.card.MaterialCardView>
+
+    <FrameLayout
+        android:id="@+id/statusContainer"
+        android:layout_width="@dimen/list_col_status_width"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <TextView
+            android:id="@+id/tvStatus"
+            style="@style/Widget.ECIMS.StatusPill"
+            tools:text="偏低" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tvTime"
+        android:layout_width="@dimen/list_col_time_width"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:fontFamily="monospace"
+        android:maxLines="1"
+        android:singleLine="true"
+        android:textColor="@color/ecims_muted"
+        android:textSize="11.5sp"
+        android:visibility="gone"
+        tools:text="12-22 18:40" />
+</LinearLayout>

@@ -28,4 +28,21 @@ public class FormatTest {
         assertEquals("-5", Format.signed(-5));
         assertEquals("0", Format.signed(0));
     }
+
+    @Test
+    public void shortDateTimeDropsYear() {
+        assertEquals("12-22 18:40", Format.shortDateTime("2026-12-22T18:40:00"));
+        assertEquals(Format.EMPTY, Format.shortDateTime(null));
+        assertEquals(Format.EMPTY, Format.shortDateTime("  "));
+    }
+
+    @Test
+    public void compactFormatsLargeNumbers() {
+        assertEquals("0", Format.compact(0));
+        assertEquals("999", Format.compact(999));
+        assertEquals("1k", Format.compact(1000));
+        assertEquals("1.2k", Format.compact(1234));
+        assertEquals("24.6k", Format.compact(24600));
+        assertEquals("100k", Format.compact(100000));
+    }
 }

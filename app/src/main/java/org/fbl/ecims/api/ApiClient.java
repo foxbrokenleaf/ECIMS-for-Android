@@ -8,6 +8,10 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import com.google.gson.reflect.TypeToken;
 
+import org.fbl.ecims.model.AiChatMessage;
+import org.fbl.ecims.model.AiChatResponse;
+import org.fbl.ecims.model.AiConfig;
+import org.fbl.ecims.model.AiConfigUpdate;
 import org.fbl.ecims.model.BulkCategoryResult;
 import org.fbl.ecims.model.BulkDeleteResult;
 import org.fbl.ecims.model.Category;
@@ -338,6 +342,54 @@ public final class ApiClient {
                 "/requisitions/" + kind + "/" + id + "/review/",
                 body, RequisitionResponse.class, true);
         return response == null ? null : response.apply;
+    }
+
+    // ------------------------------------------------------------------ AI 助手
+
+    public AiConfig aiConfig() throws ApiException {
+        return get("/ai/config/", null, AiConfig.class, true);
+    }
+
+    public AiConfig saveAiConfig(AiConfigUpdate update) throws ApiException {
+        if (update == null) {
+            throw new IllegalArgumentException("update == null");
+        }
+        return post("/ai/config/", update.toJson(), AiConfig.class, true);
+    }
+
+    /**
+     * 发起 AI 对话。history 只发送最近 20 条合法的 user/assistant 消息；
+     * 服务端会自行附加当前库存与最近 BOM 缺口上下文。
+     */
+    public AiChatResponse aiChat(String message, List<AiChatMessage> history)
+            throws ApiException {
+        JsonObject body = new JsonObject();
+        body.addProperty("message", message == null ? "" : message);
+        if (history != null && !history.isEmpty()) {
+            List<AiChatMessage> valid = new ArrayList<>();
+            for (AiChatMessage item : history) {
+                if (item == null || item.content == null || item.content.trim().isEmpty()) {
+                    continue;
+                }
+                boolean validRole = "user".equals(item.role) || "assistant".equals(item.role);
+                if (validRole) {
+                    valid.add(item);
+                }
+            }
+            int start = Math.max(0, valid.size() - 20);
+            JsonArray array = new JsonArray();
+            for (int index = start; index < valid.size(); index++) {
+                AiChatMessage item = valid.get(index);
+                JsonObject entry = new JsonObject();
+                entry.addProperty("role", item.role);
+                entry.addProperty("content", item.content.trim());
+                array.add(entry);
+            }
+            if (array.size() > 0) {
+                body.add("history", array);
+            }
+        }
+        return post("/ai/chat/", body, AiChatResponse.class, true);
     }
 
     // ------------------------------------------------------------------ 标签

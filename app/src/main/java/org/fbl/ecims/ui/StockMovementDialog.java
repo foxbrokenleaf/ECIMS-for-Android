@@ -32,6 +32,7 @@ public class StockMovementDialog extends DialogFragment {
 
     private static final String ARG_COMPONENT = "component";
     private static final String ARG_TYPE = "type";
+    private static final String ARG_QUANTITY = "quantity";
 
     public interface Callback {
         void onSuccess(StockResult result);
@@ -49,10 +50,18 @@ public class StockMovementDialog extends DialogFragment {
     private boolean submitting;
 
     public static StockMovementDialog newInstance(Component component, String type) {
+        return newInstance(component, type, null);
+    }
+
+    public static StockMovementDialog newInstance(Component component, String type,
+                                                  @Nullable Integer initialQuantity) {
         StockMovementDialog dialog = new StockMovementDialog();
         Bundle args = new Bundle();
         args.putString(ARG_COMPONENT, new Gson().toJson(component));
         args.putString(ARG_TYPE, type);
+        if (initialQuantity != null) {
+            args.putInt(ARG_QUANTITY, initialQuantity);
+        }
         dialog.setArguments(args);
         return dialog;
     }
@@ -82,6 +91,9 @@ public class StockMovementDialog extends DialogFragment {
             binding.etPrice.setText(component.referencePrice == null ? "" : component.referencePrice);
             binding.etBatch.setText(component.batchNumber == null ? "" : component.batchNumber);
             binding.etLocation.setText(component.storageLocation == null ? "" : component.storageLocation);
+        }
+        if (requireArguments().containsKey(ARG_QUANTITY)) {
+            binding.etQuantity.setText(String.valueOf(requireArguments().getInt(ARG_QUANTITY)));
         }
         updateHint();
 

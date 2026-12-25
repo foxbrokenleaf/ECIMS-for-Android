@@ -1,9 +1,9 @@
 package org.fbl.ecims.model;
 
+import com.google.gson.JsonElement;
 import com.google.gson.annotations.SerializedName;
 
 import java.util.List;
-import java.util.Map;
 
 /** 元件，对应文档 7.1 / 7.2 的字段。 */
 public class Component {
@@ -37,8 +37,12 @@ public class Component {
     @SerializedName("power_rating")
     public String powerRating;
 
+    /**
+     * 扩展参数。接口约定是对象，但历史数据里值可能是字符串 / 数字 / 数组 / 对象，
+     * 因此保留原始 JSON，避免按 String 强解析导致整个列表加载失败。
+     */
     @SerializedName("extra_specs")
-    public Map<String, String> extraSpecs;
+    public JsonElement extraSpecs;
 
     @SerializedName("stock_quantity")
     public int stockQuantity;

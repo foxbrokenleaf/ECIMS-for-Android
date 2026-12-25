@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 页面左右留白：手机 14dp，平板 26dp（values-sw720dp-land 覆盖） -->
+    <dimen name="page_gutter">14dp</dimen>
+    <dimen name="topbar_padding_top">12dp</dimen>
+    <dimen name="topbar_padding_bottom">10dp</dimen>
+
+    <!-- 首页表格列宽 / 行高（手机 3 列，平板 6 列） -->
+    <dimen name="list_row_min_height">64dp</dimen>
+    <dimen name="list_row_padding_vertical">9dp</dimen>
+    <dimen name="list_row_padding_horizontal">14dp</dimen>
+    <dimen name="list_col_code_width">70dp</dimen>
+    <dimen name="list_col_location_width">84dp</dimen>
+    <dimen name="list_col_qty_width">78dp</dimen>
+    <dimen name="list_col_status_width">72dp</dimen>
+    <dimen name="list_col_time_width">108dp</dimen>
+    <dimen name="list_header_padding_horizontal">14dp</dimen>
+
+    <!-- 详情信息格 -->
+    <dimen name="detail_cell_min_height">58dp</dimen>
+</resources>

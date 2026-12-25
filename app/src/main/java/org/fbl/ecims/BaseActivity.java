@@ -1,6 +1,8 @@
 package org.fbl.ecims;
 
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Toast;
@@ -11,22 +13,47 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.google.android.material.snackbar.Snackbar;
 
 import org.fbl.ecims.api.ApiClient;
 import org.fbl.ecims.api.ApiException;
+import org.fbl.ecims.data.AppSettings;
 import org.fbl.ecims.data.Session;
 
-/** 所有界面的公共逻辑：会话、API 客户端、401 处理、Snackbar、系统栏内边距。 */
+/** 所有界面的公共逻辑：会话、主题、API 客户端、401 处理、Snackbar、系统栏内边距。 */
 public abstract class BaseActivity extends AppCompatActivity {
 
     protected Session session;
+    private int appliedUiRevision;
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        // 自定义字号：让所有 sp 文本随设置缩放
+        super.attachBaseContext(AppSettings.wrapBaseContext(newBase));
+    }
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        // 强调色通过主题覆盖生效，必须在 super.onCreate 之前设置
+        setTheme(AppSettings.themeRes(this));
         super.onCreate(savedInstanceState);
         session = Session.get(this);
+        appliedUiRevision = AppSettings.uiRevision(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 设置页改变了强调色/字号/密度：旧页面恢复时自动重建，避免主题不一致
+        int revision = AppSettings.uiRevision(this);
+        if (revision != appliedUiRevision) {
+            appliedUiRevision = revision;
+            if (!isFinishing() && !isDestroyed()) {
+                recreate();
+            }
+        }
     }
 
     protected ApiClient api() {
@@ -48,10 +75,36 @@ public abstract class BaseActivity extends AppCompatActivity {
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             return insets;
         });
+        // 有些设备/窗口在 setContentView 之前已经分发过一次 insets；
+        // 主动请求一次，确保监听器一定会收到当前系统栏尺寸。
+        ViewCompat.requestApplyInsets(root);
     }
 
     protected void enableEdgeToEdge() {
         EdgeToEdge.enable(this);
+        applySystemBarIcons(prefersLightSystemBarIcons());
+    }
+
+    /**
+     * 页面背景本身是深色（例如扫码页）时返回 true，强制使用浅色系统栏图标。
+     * 其他页面按当前深浅模式自动选择。
+     */
+    protected boolean prefersLightSystemBarIcons() {
+        return false;
+    }
+
+    protected void applySystemBarIcons(boolean lightIcons) {
+        boolean darkBackground = lightIcons || isNightMode();
+        boolean light = darkBackground;
+        WindowInsetsControllerCompat controller =
+                new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());
+        controller.setAppearanceLightStatusBars(!light);
+        controller.setAppearanceLightNavigationBars(!light);
+    }
+
+    protected boolean isNightMode() {
+        return (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
     protected void goToLogin() {

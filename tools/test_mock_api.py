@@ -5,9 +5,9 @@
 
     python tools/test_mock_api.py
 
-脚本会在随机空闲端口拉起 ``tools/mock_api.py`` 子进程，覆盖文档第 4 章
-的全部接口（登录、概览/用户、品类、元件与库存、申请单、标签模板/预览/
-打印/历史/导出、权限与错误格式），断言通过后关闭子进程并打印汇总。
+脚本会在随机空闲端口拉起 ``tools/mock_api.py`` 子进程，覆盖 App 使用的
+v1 接口（登录、概览/用户、品类、元件与库存、申请单、标签模板/预览/
+打印/历史/导出、AI 配置与对话、权限与错误格式），断言通过后关闭子进程并打印汇总。
 任何断言失败都会以非 0 退出码结束，并输出服务端日志尾部便于排查。
 """
 
@@ -199,6 +199,8 @@ def run(t: Tester) -> None:
            {"dashboard", "users", "requisition_review", "label_print",
             "label_history", "label_export_components"} <= set(endpoints),
            repr(endpoints))
+    t.check("索引覆盖 AI 配置与对话入口",
+           {"ai_config", "ai_chat"} <= set(endpoints), repr(endpoints))
     t.check("索引覆盖新增的批量接口",
            {"category_bulk_create", "component_import",
             "component_import_template", "component_bulk_delete"}
@@ -1638,6 +1640,112 @@ def run(t: Tester) -> None:
     expect_error(t, "导出接口缺少 token 返回 401",
                  call(t, "GET", "/api/v1/labels/history/export/", token=None),
                  401, "unauthorized")
+
+    # ---------------------------------------------------------------- AI 助手
+    t.group("AI 助手：配置与对话")
+    config = expect_json(t, "GET /ai/config/ 默认未配置",
+                         call(t, "GET", "/api/v1/ai/config/"))
+    t.check("默认配置字段齐全且未配置",
+           config.get("configured") is False
+           and config.get("has_key") is False
+           and config.get("is_active") is True
+           and "api_key" not in config,
+           repr(config))
+    expect_error(t, "未配置时对话返回 503",
+                 call(t, "POST", "/api/v1/ai/chat/",
+                      {"message": "当前低库存有哪些？"}),
+                 503, "ai_not_configured")
+
+    bad = expect_errors(t, "AI 接口地址格式错误",
+                        call(t, "POST", "/api/v1/ai/config/",
+                             {"api_base_url": "ftp://example.com/v1"}),
+                        "api_base_url")
+    t.check("AI 校验错误包含字段信息",
+           any(item.get("code") == "invalid"
+               for item in bad.get("errors", {}).get("api_base_url", [])),
+           repr(bad))
+
+    saved = expect_json(t, "POST /ai/config/ 保存配置",
+                        call(t, "POST", "/api/v1/ai/config/", {
+                            "api_base_url": "https://api.deepseek.com/v1/",
+                            "api_key": "sk-test-123456",
+                            "model": "deepseek-chat",
+                            "temperature": 0.5,
+                            "max_tokens": 600,
+                            "timeout": 20,
+                            "is_active": True,
+                        }))
+    t.check("配置已生效且不返回密钥",
+           saved.get("configured") is True
+           and saved.get("has_key") is True
+           and saved.get("api_base_url") == "https://api.deepseek.com/v1"
+           and saved.get("model") == "deepseek-chat"
+           and saved.get("temperature") == 0.5
+           and saved.get("max_tokens") == 600
+           and "api_key" not in saved,
+           repr(saved))
+    kept = expect_json(t, "api_key 留空保持原密钥",
+                       call(t, "POST", "/api/v1/ai/config/",
+                            {"api_key": "", "temperature": 0.3}))
+    t.check("空 api_key 不清除密钥", kept.get("has_key") is True, repr(kept))
+    cleared = expect_json(t, "clear_key 清除密钥",
+                          call(t, "POST", "/api/v1/ai/config/",
+                               {"clear_key": True}))
+    t.check("clear_key 后 has_key=false 且仍已配置",
+           cleared.get("has_key") is False and cleared.get("configured") is True,
+           repr(cleared))
+
+    missing = expect_errors(t, "启用时缺少地址/模型",
+                            call(t, "PATCH", "/api/v1/ai/config/",
+                                 {"api_base_url": "", "model": ""}),
+                            "api_base_url")
+    t.check("缺少模型也返回字段错误",
+           "model" in missing.get("errors", {}), repr(missing))
+    expect_json(t, "PATCH 修复配置",
+                call(t, "PATCH", "/api/v1/ai/config/", {
+                    "api_base_url": "https://api.deepseek.com/v1",
+                    "model": "deepseek-chat",
+                    "is_active": True,
+                }))
+
+    expect_error(t, "对话缺少 message",
+                 call(t, "POST", "/api/v1/ai/chat/", {}),
+                 400, "no_message")
+    chat = expect_json(t, "POST /ai/chat/ 返回回答",
+                       call(t, "POST", "/api/v1/ai/chat/", {
+                           "message": "分析当前低库存，给出补货建议",
+                           "history": [
+                               {"role": "user", "content": "上次的问题"},
+                               {"role": "assistant", "content": "上次的回答"},
+                           ],
+                       }))
+    t.check("AI 回答含库存数字与历史提示",
+           isinstance(chat.get("answer"), str)
+           and "低库存" in chat["answer"]
+           and "已携带历史消息 2 条" in chat["answer"]
+           and chat.get("model") == "deepseek-chat"
+           and isinstance(chat.get("usage"), dict),
+           repr(chat))
+    expect_error(t, "问题超过 4000 字返回 502",
+                 call(t, "POST", "/api/v1/ai/chat/",
+                      {"message": "x" * 4001}),
+                 502, "ai_error")
+    expect_json(t, "切换到模拟失败的模型",
+                call(t, "POST", "/api/v1/ai/config/", {"model": "fail"}))
+    expect_error(t, "AI 服务失败返回 502",
+                 call(t, "POST", "/api/v1/ai/chat/",
+                      {"message": "当前库存多少？"}),
+                 502, "ai_error")
+    expect_json(t, "恢复可用模型",
+                call(t, "POST", "/api/v1/ai/config/",
+                     {"model": "deepseek-chat"}))
+
+    # 每个用户的 AI 配置互相独立
+    mobile_config = expect_json(
+        t, "mobile 用户默认未配置",
+        call(t, "GET", "/api/v1/ai/config/", headers={"X-Mock-User": "mobile"}))
+    t.check("mobile 配置与 admin 隔离",
+           mobile_config.get("configured") is False, repr(mobile_config))
 
     # ---------------------------------------------------------------- 错误 / 方法
     t.group("错误格式 / 405 / mock 扩展")

@@ -651,7 +651,10 @@ public class ComponentEditActivity extends BaseActivity {
         binding.btnClearImage.setEnabled(!value && imageData != null);
     }
 
-    /** 本地解析扩展参数：必须是 JSON 对象，值只能是字符串/数字/布尔。 */
+    /**
+     * 本地解析扩展参数：根必须是 JSON 对象；值保留原始 JSON 类型。
+     * 服务端历史数据里值可能是数组 / 对象，编辑时不能强制转成字符串或直接丢掉。
+     */
     private JsonObject parseExtraSpecs(String raw) {
         if (raw == null || raw.trim().isEmpty()) {
             return new JsonObject();
@@ -669,9 +672,7 @@ public class ComponentEditActivity extends BaseActivity {
         }
         JsonObject object = element.getAsJsonObject();
         for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
-            JsonElement value = entry.getValue();
-            if (!hasText(entry.getKey()) || value == null || value.isJsonNull()
-                    || value.isJsonObject() || value.isJsonArray()) {
+            if (!hasText(entry.getKey())) {
                 throw new IllegalArgumentException(
                         getString(R.string.maint_extra_specs_invalid));
             }
@@ -679,18 +680,14 @@ public class ComponentEditActivity extends BaseActivity {
         return object;
     }
 
-    private static String formatExtraSpecs(Map<String, String> extraSpecs) {
-        if (extraSpecs == null || extraSpecs.isEmpty()) {
+    private static String formatExtraSpecs(JsonElement extraSpecs) {
+        if (extraSpecs == null || extraSpecs.isJsonNull()) {
             return "";
         }
-        JsonObject object = new JsonObject();
-        for (Map.Entry<String, String> entry : extraSpecs.entrySet()) {
-            if (!hasText(entry.getKey()) || entry.getValue() == null) {
-                continue;
-            }
-            object.addProperty(entry.getKey(), entry.getValue());
+        if (extraSpecs.isJsonObject() && extraSpecs.getAsJsonObject().size() == 0) {
+            return "";
         }
-        return object.entrySet().isEmpty() ? "" : PRETTY_GSON.toJson(object);
+        return PRETTY_GSON.toJson(extraSpecs);
     }
 
     // ------------------------------------------------------------------ 工具

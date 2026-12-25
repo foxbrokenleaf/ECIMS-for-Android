@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 设计稿的朱红强调色；可由设置页切换，主题覆盖会改它。 -->
+    <attr name="accentColor" format="color" />
+    <!-- 强调色底上的前景色（当前朱红/墨绿/棕使用浅色，墨色使用米白） -->
+    <attr name="onAccentColor" format="color" />
+</resources>
