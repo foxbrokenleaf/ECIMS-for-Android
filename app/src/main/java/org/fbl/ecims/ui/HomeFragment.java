@@ -144,6 +144,19 @@ public class HomeFragment extends BaseFragment {
                 if (binding == null || result.getResultCode() != android.app.Activity.RESULT_OK) {
                     return;
                 }
+                String componentJson = result.getData() == null ? null : result.getData()
+                        .getStringExtra(ScanActivity.EXTRA_COMPONENT_JSON);
+                if (componentJson != null) {
+                    try {
+                        Component scanned = gson.fromJson(componentJson, Component.class);
+                        if (scanned != null) {
+                            openScannedComponent(scanned);
+                            return;
+                        }
+                    } catch (JsonSyntaxException ignored) {
+                        // 扫码结果回传失败时退回普通刷新
+                    }
+                }
                 boolean changed = result.getData() != null && result.getData()
                         .getBooleanExtra(ScanActivity.EXTRA_CHANGED, false);
                 refreshSummary();
@@ -198,6 +211,10 @@ public class HomeFragment extends BaseFragment {
                 }
             });
 
+    private void openScannedComponent(Component scanned) {
+        detailLauncher.launch(ComponentDetailActivity.intent(requireContext(), scanned));
+    }
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -246,7 +263,7 @@ public class HomeFragment extends BaseFragment {
             reload();
         });
         binding.btnScan.setOnClickListener(v ->
-                scanLauncher.launch(new Intent(requireContext(), ScanActivity.class)));
+                scanLauncher.launch(ScanActivity.openIntent(requireContext())));
         binding.btnAssistant.setOnClickListener(v -> openAssistant());
         binding.btnSort.setOnClickListener(v -> showSortDialog());
         binding.btnAdd.setVisibility(superuser ? View.VISIBLE : View.GONE);

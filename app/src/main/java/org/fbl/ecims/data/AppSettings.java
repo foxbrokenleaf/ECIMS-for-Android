@@ -23,6 +23,8 @@ public final class AppSettings {
     public static final String ACCENT_INK = "ink";
     public static final String ACCENT_GREEN = "green";
     public static final String ACCENT_BROWN = "brown";
+    public static final String ACCENT_NEON_PURPLE = "neon_purple";
+    public static final String ACCENT_NEON_PINK = "neon_pink";
 
     public static final String FONT_SMALL = "small";
     public static final String FONT_STANDARD = "standard";
@@ -89,7 +91,9 @@ public final class AppSettings {
     public static String accent(Context context) {
         String value = prefs(context).getString(KEY_ACCENT, ACCENT_CINNABAR);
         if (ACCENT_INK.equals(value) || ACCENT_GREEN.equals(value)
-                || ACCENT_BROWN.equals(value)) {
+                || ACCENT_BROWN.equals(value)
+                || ACCENT_NEON_PURPLE.equals(value)
+                || ACCENT_NEON_PINK.equals(value)) {
             return value;
         }
         return ACCENT_CINNABAR;
@@ -110,6 +114,12 @@ public final class AppSettings {
         }
         if (ACCENT_BROWN.equals(accent)) {
             return R.style.Theme_ECIMS_AccentBrown;
+        }
+        if (ACCENT_NEON_PURPLE.equals(accent)) {
+            return R.style.Theme_ECIMS_AccentNeonPurple;
+        }
+        if (ACCENT_NEON_PINK.equals(accent)) {
+            return R.style.Theme_ECIMS_AccentNeonPink;
         }
         return R.style.Theme_ECIMS;
     }

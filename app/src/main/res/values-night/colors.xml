@@ -40,10 +40,16 @@
     <color name="on_accent_green">#FF1C1916</color>
     <color name="accent_brown">#FFC99A6B</color>
     <color name="on_accent_brown">#FF1C1916</color>
+    <color name="accent_neon_purple">#FFC084FC</color>
+    <color name="on_accent_neon_purple">#FF1C1916</color>
+    <color name="accent_neon_pink">#FFF472B6</color>
+    <color name="on_accent_neon_pink">#FF1C1916</color>
 
     <!-- 设置页固定色票（深色下保持可辨识） -->
     <color name="dot_cinnabar">#FFE8875A</color>
     <color name="dot_ink">#FFD8CFBD</color>
     <color name="dot_green">#FF9CC9A1</color>
     <color name="dot_brown">#FFC99A6B</color>
+    <color name="dot_neon_purple">#FFC084FC</color>
+    <color name="dot_neon_pink">#FFF472B6</color>
 </resources>

@@ -82,15 +82,18 @@ public class SettingsActivity extends BaseActivity {
         binding.dotsAccent.removeAllViews();
         final String[] keys = {
                 AppSettings.ACCENT_CINNABAR, AppSettings.ACCENT_INK,
-                AppSettings.ACCENT_GREEN, AppSettings.ACCENT_BROWN
+                AppSettings.ACCENT_GREEN, AppSettings.ACCENT_BROWN,
+                AppSettings.ACCENT_NEON_PURPLE, AppSettings.ACCENT_NEON_PINK
         };
         final int[] colorRes = {
                 R.color.dot_cinnabar, R.color.dot_ink,
-                R.color.dot_green, R.color.dot_brown
+                R.color.dot_green, R.color.dot_brown,
+                R.color.dot_neon_purple, R.color.dot_neon_pink
         };
         final int[] labelRes = {
                 R.string.settings_accent_cinnabar, R.string.settings_accent_ink,
-                R.string.settings_accent_green, R.string.settings_accent_brown
+                R.string.settings_accent_green, R.string.settings_accent_brown,
+                R.string.settings_accent_neon_purple, R.string.settings_accent_neon_pink
         };
         String current = AppSettings.accent(this);
         int dotSize = dp(16);

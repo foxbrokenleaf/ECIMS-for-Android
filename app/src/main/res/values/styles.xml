@@ -42,6 +42,12 @@
     </style>
 
     <!-- 旧页面里的 MaterialCardView 也统一成设计稿的纸质卡片 -->
+    <!-- 详情页顶部元件图片：圆角 10 -->
+    <style name="ShapeAppearanceOverlay.ECIMS.Image" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">10dp</item>
+    </style>
+
     <style name="Widget.ECIMS.Card" parent="Widget.Material3.CardView.Outlined">
         <item name="cardBackgroundColor">@color/ecims_card</item>
         <item name="strokeColor">@color/ecims_line</item>

@@ -3,14 +3,17 @@ package org.fbl.ecims;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.LinearLayout;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -37,6 +40,7 @@ import org.fbl.ecims.ui.StockMovementDialog;
 import org.fbl.ecims.ui.StockRecordAdapter;
 import org.fbl.ecims.ui.TabBar;
 import org.fbl.ecims.util.Format;
+import org.fbl.ecims.util.RemoteImage;
 import org.fbl.ecims.util.Tasks;
 import org.fbl.ecims.util.ThemeColors;
 
@@ -53,7 +57,10 @@ public class ComponentDetailActivity extends BaseActivity
 
     private static final String EXTRA_COMPONENT = "extra_component";
     private static final String EXTRA_COMPONENT_ID = "extra_component_id";
+    private static final String STATE_QUICK_IN = "state_quick_in";
+    private static final String STATE_QUICK_OUT = "state_quick_out";
     private static final int RECORD_PAGE_SIZE = 20;
+    private static final int IMAGE_MAX_SIDE = 1600;
 
     /** 返回列表时回写的元件 JSON，用于同步最新库存。 */
     public static final String RESULT_COMPONENT = "result_component";
@@ -67,6 +74,14 @@ public class ComponentDetailActivity extends BaseActivity
     private ActivityDetailBinding binding;
     private StockRecordAdapter recordsAdapter;
     private Component component;
+
+    /** 详情页快捷出入库的当前数量；入库默认 100（设计稿），出库默认 1。 */
+    private int quickInQuantity = 100;
+    private int quickOutQuantity = 1;
+
+    private Bitmap loadedImage;
+    private String loadedImageUrl;
+    private String imageLoadingUrl;
 
     private int recordsPage;
     private int recordsPages = 1;
@@ -113,9 +128,24 @@ public class ComponentDetailActivity extends BaseActivity
         binding.rvRecords.setLayoutManager(new LinearLayoutManager(this));
         binding.rvRecords.setAdapter(recordsAdapter);
 
-        binding.btnIn100.setOnClickListener(view ->
-                openMovement(StockMovement.TYPE_IN, 100));
-        binding.btnOut.setOnClickListener(view -> openMovement(StockMovement.TYPE_OUT));
+        if (savedInstanceState != null) {
+            quickInQuantity = validQuickQuantity(
+                    savedInstanceState.getInt(STATE_QUICK_IN, 100), 100);
+            quickOutQuantity = validQuickQuantity(
+                    savedInstanceState.getInt(STATE_QUICK_OUT, 1), 1);
+        }
+        // XML 的 clipToOutline 在旧版本上不一定生效，统一在代码里开启，保证水波纹不溢出圆角
+        binding.quickInGroup.setClipToOutline(true);
+        binding.quickOutGroup.setClipToOutline(true);
+        binding.btnQuickIn.setOnClickListener(view ->
+                openMovement(StockMovement.TYPE_IN, quickInQuantity));
+        binding.btnQuickOut.setOnClickListener(view ->
+                openMovement(StockMovement.TYPE_OUT, quickOutQuantity));
+        binding.btnQuickInArrow.setOnClickListener(view ->
+                showQuickMenu(true, binding.btnQuickInArrow));
+        binding.btnQuickOutArrow.setOnClickListener(view ->
+                showQuickMenu(false, binding.btnQuickOutArrow));
+        updateQuickLabels();
         binding.btnMoreRecords.setOnClickListener(view -> loadRecords(false));
         binding.tvUid.setOnClickListener(view -> copyUid());
         binding.btnDatasheet.setOnClickListener(view ->
@@ -133,6 +163,13 @@ public class ComponentDetailActivity extends BaseActivity
         } else {
             loadComponent(true);
         }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_QUICK_IN, quickInQuantity);
+        outState.putInt(STATE_QUICK_OUT, quickOutQuantity);
     }
 
     @Override
@@ -277,9 +314,91 @@ public class ComponentDetailActivity extends BaseActivity
             binding.tvDescription.setText(component.description.trim());
         }
 
+        renderImage();
         renderSpecs();
         renderLinks();
         renderFooter();
+    }
+
+    /** 有图时把图片显示在详情顶部；加载失败则保持隐藏，用户仍可通过「图片」链接打开。 */
+    private void renderImage() {
+        if (binding == null || component == null) {
+            return;
+        }
+        final String raw = component.imageUrl == null ? "" : component.imageUrl.trim();
+        if (raw.isEmpty()) {
+            imageLoadingUrl = null;
+            loadedImageUrl = null;
+            loadedImage = null;
+            binding.ivImage.setImageDrawable(null);
+            binding.ivImage.setVisibility(View.GONE);
+            return;
+        }
+        if (raw.equals(loadedImageUrl) && loadedImage != null) {
+            binding.ivImage.setImageBitmap(loadedImage);
+            binding.ivImage.setVisibility(View.VISIBLE);
+            return;
+        }
+        if (raw.equals(imageLoadingUrl)) {
+            return;
+        }
+
+        imageLoadingUrl = raw;
+        loadedImageUrl = null;
+        loadedImage = null;
+        binding.ivImage.setImageDrawable(null);
+        binding.ivImage.setVisibility(View.GONE);
+
+        final String target = resolveMediaUrl(raw);
+        final String server = session.serverUrl();
+        final String token = server != null && target.startsWith(server)
+                ? session.token() : null;
+        Tasks.run(() -> RemoteImage.fetch(target, token, IMAGE_MAX_SIDE),
+                new Tasks.Callback<Bitmap>() {
+                    @Override
+                    public void onSuccess(Bitmap bitmap) {
+                        if (!isAlive() || binding == null || component == null) {
+                            if (bitmap != null) {
+                                bitmap.recycle();
+                            }
+                            return;
+                        }
+                        String current = component.imageUrl == null
+                                ? "" : component.imageUrl.trim();
+                        if (!raw.equals(current) || !raw.equals(imageLoadingUrl)) {
+                            if (bitmap != null) {
+                                bitmap.recycle();
+                            }
+                            return;
+                        }
+                        imageLoadingUrl = null;
+                        loadedImage = bitmap;
+                        loadedImageUrl = raw;
+                        binding.ivImage.setImageBitmap(bitmap);
+                        binding.ivImage.setVisibility(View.VISIBLE);
+                    }
+
+                    @Override
+                    public void onError(ApiException error) {
+                        if (raw.equals(imageLoadingUrl)) {
+                            imageLoadingUrl = null;
+                        }
+                    }
+                });
+    }
+
+    private String resolveMediaUrl(String raw) {
+        if (raw.startsWith("http://") || raw.startsWith("https://")) {
+            return raw;
+        }
+        String server = session.serverUrl();
+        if (server == null) {
+            return raw;
+        }
+        if (server.endsWith("/")) {
+            server = server.substring(0, server.length() - 1);
+        }
+        return raw.startsWith("/") ? server + raw : server + "/" + raw;
     }
 
     private String bindStatus() {
@@ -522,6 +641,55 @@ public class ComponentDetailActivity extends BaseActivity
     }
 
     // ------------------------------------------------------------------ 出入库
+
+    private static int validQuickQuantity(int value, int fallback) {
+        return value == 1 || value == 10 || value == 50 || value == 100 ? value : fallback;
+    }
+
+    private void updateQuickLabels() {
+        if (binding == null) {
+            return;
+        }
+        binding.btnQuickIn.setText(getString(R.string.detail_quick_in_format, quickInQuantity));
+        binding.btnQuickOut.setText(getString(R.string.detail_quick_out_format, quickOutQuantity));
+    }
+
+    /** 右侧 ▼：选择下一次出入库的快捷数量，同时更新左侧按钮文案。 */
+    private void showQuickMenu(final boolean incoming, final View anchor) {
+        if (binding == null) {
+            return;
+        }
+        final int current = incoming ? quickInQuantity : quickOutQuantity;
+        final int[] quantities = {1, 10, 50, 100};
+        PopupMenu popup = new PopupMenu(this, anchor);
+        Menu menu = popup.getMenu();
+        for (int index = 0; index < quantities.length; index++) {
+            int quantity = quantities[index];
+            int labelRes = incoming
+                    ? R.string.detail_quick_in_format
+                    : R.string.detail_quick_out_format;
+            menu.add(Menu.NONE, quantity, index, getString(labelRes, quantity));
+        }
+        menu.setGroupCheckable(Menu.NONE, true, true);
+        MenuItem selected = menu.findItem(current);
+        if (selected != null) {
+            selected.setChecked(true);
+        }
+        popup.setOnMenuItemClickListener(item -> {
+            int quantity = item.getItemId();
+            if (quantity != 1 && quantity != 10 && quantity != 50 && quantity != 100) {
+                return false;
+            }
+            if (incoming) {
+                quickInQuantity = quantity;
+            } else {
+                quickOutQuantity = quantity;
+            }
+            updateQuickLabels();
+            return true;
+        });
+        popup.show();
+    }
 
     private void openMovement(String type) {
         openMovement(type, null);

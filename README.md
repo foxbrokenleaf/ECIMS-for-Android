@@ -7,11 +7,15 @@ ECIMS（电子元件库存管理）的 Android 客户端，按
 
 > 当前版本发布说明见 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
 >
-> **v1.3.1 补丁**：修复后端 `extra_specs` 中出现数组 / 对象 / null 时客户端解析抛
+> **v1.4**：首页搜索框左侧扫码改为打开元件；详情页入库 / 出库改为带数量下拉的分体按钮，
+> 有图片时在顶部直接显示；数据页刷新图标置顶并动态显示获取进度；设置新增霓虹紫 / 霓虹粉；
+> 账户页「标签打印」改为「导出记录」。
+>
+> **v1.3.1 补丁（已包含）**：修复后端 `extra_specs` 中出现数组 / 对象 / null 时客户端解析抛
 > `IllegalStateException`、导致列表 / 数据页 / 详情页加载失败的问题；详情页数组值以「、」连接展示，
 > 编辑页保留原始 JSON 类型。
 
-- 包名：`org.fbl.ecims` · minSdk 24（Android 7.0）· targetSdk / compileSdk 34 · v1.3.1
+- 包名：`org.fbl.ecims` · minSdk 24（Android 7.0）· targetSdk / compileSdk 34 · v1.4
 - 语言：Java + View Binding + Material 3（DayNight，默认浅色，可切换深色 / 自动）
 - 依赖很少：AppCompat / Material / RecyclerView / SwipeRefreshLayout / Gson /
   [zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded)（扫码）
@@ -26,18 +30,18 @@ ECIMS（电子元件库存管理）的 Android 客户端，按
 | --- | --- | --- |
 | 登录 | 服务器地址 + 用户名密码；token 用 Keystore 加密；未过期自动登录；401 全局回登录 | `POST /auth/login/` `POST /auth/logout/` `GET /auth/me/` |
 | 主界面 | 底部四标签：品类 / 元件 / 数据 / 账户；标签栏含 4 个 SVG 图标与选中态；返回键按标签层级处理 | — |
-| 元件表（首页） | 顶栏标题 + 助手入口 / 排序筛选 / 新增（超管）；扫码按钮 + 搜索；全部 / 低库存 / 缺货 / 品类胶囊；手机 3 列、平板 6 列表格；关键字防抖搜索、分页、下拉刷新、弱网缓存 | `GET /components/` |
+| 元件表（首页） | 顶栏标题 + 助手入口 / 排序筛选 / 新增（超管）；搜索框左侧扫码打开元件 + 搜索；全部 / 低库存 / 缺货 / 品类胶囊；手机 3 列、平板 6 列表格；关键字防抖搜索、分页、下拉刷新、弱网缓存 | `GET /components/` |
 | 排序与筛选 | 默认 / 名称 / 库存升降序；安装方式（贴片 / 插件 / 其他）；非默认排序会加载全部匹配项后本地排序 | `GET /components/` |
-| 扫码入库 | 自绘深色扫码页、取景框、结果卡、入库 +1；UID 查询；非 UID 内容可转关键字搜索；相机权限引导 | `GET /components/uid/{uid}/` `POST /components/{id}/stock/` |
-| 元件详情 | 标题 / 状态胶囊、2×3 信息格、备注、出库 / 入库 +100；右上角更多菜单含刷新 / 编辑 / 打印 / 预览 / 盘点 / 退料 / 删除；完整参数、附件、UID、审计与流水分页保留 | `GET /components/{id}/` `GET /components/{id}/stock-records/` |
+| 扫码 | 首页扫码打开元件（扫到 UID 直接进入详情）；账户页「扫码设备」为入库模式，结果卡提供「入库 +1」；非 UID 内容可转关键字搜索；相机权限引导 | `GET /components/uid/{uid}/` `POST /components/{id}/stock/` |
+| 元件详情 | 有 `image_url` 时在内容顶部直接加载并显示图片；标题 / 状态胶囊、2×3 信息格、备注；出库 / 入库改为「操作 + ▼」分体按钮，左键打开出入库对话框，右键选择 1 / 10 / 50 / 100 快捷数量；右上角更多菜单含刷新 / 编辑 / 打印 / 预览 / 盘点 / 退料 / 删除；完整参数、附件、UID、审计与流水分页保留 | `GET /components/{id}/` `GET /components/{id}/stock-records/` |
 | 库存 | 入库 / 出库 / 盘点 / 退料；库存不足提示并刷新；流水明细 | `POST /components/{id}/stock/` |
 | 元件维护 | 新增（超管）/ 编辑 / 删除（直接删除并级联流水，被申请单引用时提示 409 protected）；完整字段、扩展参数 JSON、数据手册与图片附件（multipart）、初始入库 | `POST /components/create/` `POST /components/{id}/edit/` `POST /components/{id}/delete/` |
 | 批量维护 | 长按元件进入多选 → 批量删除（结果列出 protected 型号）；超管批量导入 xlsx/csv（结果与失败行）并下载导入模板 | `POST /components/bulk-delete/` `POST /components/import/` `GET /components/import/template/` |
 | 品类 | 2 列网格（平板横屏 4 列），缩写方块 + 名称 + 该品类元件数；点卡片回元件表按品类筛选；右上角「管理」进入维护 | `GET /categories/` `GET /components/?category=` |
 | 品类维护 | 全部品类列表、新增（超管）/ 编辑 / 停用、批量新增子品类；编码由服务端生成、只读展示；上级品类排除自身与子孙 | `POST /categories/create/` `POST /categories/bulk-create/` `…/edit/` `…/delete/` |
-| 数据可视化 | 元件总数 / 库存总量 / 低库存 / 缺货 KPI；各类元件数柱状图；各类库存健康度进度条；「刷新」重新统计 | 聚合多个 `GET /components/` |
-| 账户 | 头像与身份、同步与备份、相机扫码、库存提醒、数据导出、关于、设置入口；工作台含申请单、标签打印、用户管理、AI 配置、服务器地址 | `GET /auth/me/` 等 |
-| 设置 | 主题（浅色 / 深色 / 自动）、强调色（朱红 / 墨黑 / 墨绿 / 棕）、字体大小、列表密度、默认首页、应用内提醒；数字单位 / 列数 / 语言为说明项 | 本地偏好 |
+| 数据可视化 | 元件总数 / 库存总量 / 低库存 / 缺货 KPI；各类元件数柱状图；各类库存健康度进度条；顶部刷新图标加载时旋转并显示「正在获取元件 x/y」进度 | 聚合多个 `GET /components/` |
+| 账户 | 头像与身份、同步与备份、相机扫码、库存提醒、数据导出、关于、设置入口；工作台含申请单、导出记录、用户管理、AI 配置、服务器地址 | `GET /auth/me/` 等 |
+| 设置 | 主题（浅色 / 深色 / 自动）、强调色（朱红 / 墨黑 / 墨绿 / 棕 / 霓虹紫 / 霓虹粉）、字体大小、列表密度、默认首页、应用内提醒；数字单位 / 列数 / 语言为说明项 | 本地偏好 |
 | AI 库存助手 | 查看 / 保存 AI 配置；对话页带欢迎语、快捷问题、用户 / 助手气泡、思考中与错误提示；历史最多发送最后 20 条成功回合；平板常驻右栏 | `GET/POST /ai/config/` `POST /ai/chat/` |
 | 申请单 | 入库 / 使用 / 报损三种申请：类型 + 状态筛选、分页、详情、新建、取消、审批（通过 / 驳回 + 备注） | `GET/POST /requisitions/{kind}/`、`…/cancel/`、`…/review/` |
 | 标签打印 | 选择模板 / 份数 / 打印机提交打印；按真实版面绘制标签预览；打印结果回显 | `GET /labels/printers/` `GET /labels/templates/` `POST /labels/print/` `GET /components/{id}/label-preview/` |
@@ -52,11 +56,16 @@ ECIMS（电子元件库存管理）的 Android 客户端，按
 - 首页三组数字通过三次 `page_size=1` 查询汇总：`全部 count`、`low_stock=1 count`、`has_stock=1 count`，缺货数 = 全部 − 有库存。
 - 品种胶囊会按真实接口返回的顶级品类生成，选中后与搜索、排序叠加。
 - 入库、出库、退料只能填正数，盘点可正可负（与后端 `StockAdjustForm` 一致）；
-  详情页「入库 +100」会把数量预填为 100，提交前仍可在对话框中修改。
+  详情页出库 / 入库为分体按钮：左侧打开出入库对话框，右侧 ▼ 选择 1 / 10 / 50 / 100 的快捷数量，
+  按钮文字和对话框预填数量随之更新（入库默认 100、出库默认 1，提交前仍可修改）。
+- 详情页顶部图片只在 `image_url` 非空时显示；从同源服务器下载时会携带 token，外部图片地址不发送 token；
+  加载失败保持隐藏，仍可通过参数区的「图片」链接打开原图。
 - 申请审批通过后按后端规则同步库存；详情返回时回写最新库存 / 移除已删除元件。
 - 批量删除结果会列出因申请单引用而保留的型号；批量导入失败行按行号展示。
 - 打印记录导出使用 `Content-Disposition` 里的中文文件名，保存到应用私有 `exports/` 后交给 WPS/Excel。
 - 扫码页在 UID 查询中禁止重新扫描，避免旧请求覆盖新结果；入库 +1 期间禁用重新扫描。
+- 首页扫码成功后把元件 JSON 回传给首页，再复用首页的详情启动与列表回写逻辑；账户页扫码仍走入库模式。
+- 数据页刷新期间顶部图标持续旋转、按钮禁用并显示元件获取进度；刷新时保留已有统计，首次加载才显示居中进度。
 
 ---
 
@@ -143,7 +152,7 @@ app/src/main/java/org/fbl/ecims/
 ├─ ChatActivity.java               手机端对话助手（封装 AssistantView）
 ├─ AIConfigActivity.java           AI 接口地址 / 模型 / API Key / 启用开关
 ├─ SettingsActivity.java           主题 / 强调色 / 字体 / 密度 / 默认首页 / 提醒
-├─ ScanActivity.java               扫码入库页（相机权限、UID 查询、入库 +1）
+├─ ScanActivity.java               扫码页（打开元件 / 入库两种模式、相机权限、UID 查询）
 ├─ ComponentDetailActivity.java    元件详情（新标题区 / 信息格 / 出库·入库 / 更多菜单）
 ├─ ComponentEditActivity.java      元件新增 / 编辑（含附件 multipart）
 ├─ CategoryManageActivity.java     品类维护（列表 + 新增 / 编辑 / 停用 / 批量新增）
@@ -162,14 +171,14 @@ app/src/main/java/org/fbl/ecims/
 │                                  BarChartView / ProgressBarView / ScanOverlayView /
 │                                  出入库与打印对话框、标签预览 View 等
 └─ util/                           ServerUrls、ScanPayload、Format、Tasks、Exports、
-                                   ThemeColors、CategoryBadge
+                                   RemoteImage、ThemeColors、CategoryBadge
 ```
 
 设计要点：
 
 - **设计令牌集中**：颜色 / 尺寸在 `res/values/colors.xml`、`values-night/colors.xml`、
   `values/dimens.xml` 与 `values-sw720dp-land/dimens.xml`；强调色通过自定义 `accentColor`
-  与主题覆盖（`Theme.ECIMS.AccentInk/Green/Brown`）切换。
+  与主题覆盖（`Theme.ECIMS.AccentInk/Green/Brown/NeonPurple/NeonPink`）切换。
 - **界面状态可恢复**：首页筛选 / 排序 / 关键字、当前标签在 `onSaveInstanceState` 中保存；
   AI 配置与默认首页等界面偏好不在登录态里，退出登录不会丢。
 - **契约集中**：字段映射全在 `model/` 的 `@SerializedName`，改接口只改这里；
@@ -204,6 +213,12 @@ app/src/main/java/org/fbl/ecims/
   AI 配置加载 / 保存 → 两轮 AI 对话（第二轮携带 2 条历史）→ 打开扫码页与相机初始化；
 - v1.3.1 专项：mock 的 `extra_specs` 放入数组值后重新验证，首页、数据页、详情页均可加载，
   详情显示「温度范围 = -55℃、+155℃」，编辑页源码路径保留原始 JSON 类型；
+- v1.4 专项：通过 mock 上传图片后详情内容顶部出现 `ivImage`（992×620px，圆角图片区）；
+  入库 / 出库右侧 ▼ 分别列出 `+1 / +10 / +50 / +100` 与 `-1 / -10 / -50 / -100`，
+  选择 50 / 10 后按钮文案更新且左侧对话框分别预填 50 / 10；
+  账户工作台显示「导出记录」，设置页显示 6 个强调色并可切换霓虹紫 / 霓虹粉；
+  首页扫码页标题为「扫码打开元件」，账户页扫码仍为「扫码入库」；
+  数据页顶部为刷新图标；使用延迟 mock 时加载期间刷新按钮进入禁用态并持续动画；
 - 使用 `wm size/density` 临时切到 1280×1200 / 200dpi（sw720dp-land）验证：
   6 列表头与编号 / 状态 / 更新时间列、右侧常驻助手、左侧底部标签均出现；验证后已恢复显示尺寸。
 
@@ -233,7 +248,8 @@ app/src/main/java/org/fbl/ecims/
   元件超过 5000 项会截断并提示；
 - **AI 助手依赖服务端配置**：需在 AI 配置页填好接口地址和模型；未配置时对话给出引导；
   mock 只提供本地演示回答，不调用外部模型；
-- **扫码解码未在模拟器自动验证**：页面布局、相机权限与预览已实测；真实条码 / 二维码识别需真机；
+- **扫码解码未在模拟器自动验证**：页面布局、相机权限、预览以及「扫码打开元件 / 扫码入库」模式入口已实测；
+  真实条码 / 二维码识别与识别后回传跳转需真机；
 - **标签模板的增删改**未做 UI：移动端只选择模板打印，模板维护建议在网页端完成；
 - **品类详情页**（`/categories/{id}/` 的子品类与元件列表）未单独展示，品类维护只做列表与增改停；
 - **设计稿的 CSV 导出**：服务端只提供 xlsx，账户页入口文案已改为「Excel」；

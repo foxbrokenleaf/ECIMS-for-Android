@@ -63,6 +63,24 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
+                <!-- 元件图片：有图时显示在详情顶部 -->
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/ivImage"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginBottom="12dp"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="@string/detail_image_desc"
+                    android:maxHeight="240dp"
+                    android:scaleType="fitCenter"
+                    android:visibility="gone"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.ECIMS.Image"
+                    app:strokeColor="@color/ecims_line"
+                    app:strokeWidth="1dp" />
+
                 <!-- 标题区 -->
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -351,24 +369,93 @@
                     android:layout_marginStart="16dp"
                     android:layout_marginTop="16dp"
                     android:layout_marginEnd="16dp"
+                    android:baselineAligned="false"
                     android:orientation="horizontal">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnOut"
-                        style="@style/Widget.ECIMS.Button.Outline"
+                    <LinearLayout
+                        android:id="@+id/quickOutGroup"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="44dp"
                         android:layout_weight="1"
-                        android:text="@string/action_out" />
+                        android:background="@drawable/bg_quick_action_outline"
+                        android:orientation="horizontal">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnIn100"
-                        style="@style/Widget.ECIMS.Button.Solid"
+                        <TextView
+                            android:id="@+id/btnQuickOut"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:foreground="?attr/selectableItemBackground"
+                            android:gravity="center"
+                            android:maxLines="1"
+                            android:text="@string/action_out"
+                            android:textColor="@color/ecims_ink"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <View
+                            android:layout_width="1dp"
+                            android:layout_height="match_parent"
+                            android:alpha="0.25"
+                            android:background="@color/ecims_ink" />
+
+                        <ImageView
+                            android:id="@+id/btnQuickOutArrow"
+                            android:layout_width="38dp"
+                            android:layout_height="match_parent"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:clickable="true"
+                            android:contentDescription="@string/detail_quick_out_desc"
+                            android:focusable="true"
+                            android:padding="10dp"
+                            android:src="@drawable/ic_expand_more"
+                            app:tint="@color/ecims_ink" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/quickInGroup"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="44dp"
                         android:layout_marginStart="10dp"
                         android:layout_weight="1"
-                        android:text="@string/detail_in_100" />
+                        android:background="@drawable/bg_quick_action_solid"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/btnQuickIn"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:foreground="?attr/selectableItemBackground"
+                            android:gravity="center"
+                            android:maxLines="1"
+                            android:text="@string/detail_in_100"
+                            android:textColor="@color/ecims_on_ink"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <View
+                            android:layout_width="1dp"
+                            android:layout_height="match_parent"
+                            android:alpha="0.25"
+                            android:background="@color/ecims_on_ink" />
+
+                        <ImageView
+                            android:id="@+id/btnQuickInArrow"
+                            android:layout_width="38dp"
+                            android:layout_height="match_parent"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:clickable="true"
+                            android:contentDescription="@string/detail_quick_in_desc"
+                            android:focusable="true"
+                            android:padding="10dp"
+                            android:src="@drawable/ic_expand_more"
+                            app:tint="@color/ecims_on_ink" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <!-- 参数 -->

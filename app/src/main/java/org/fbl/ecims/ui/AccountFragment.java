@@ -51,7 +51,7 @@ import java.util.Locale;
 
 /**
  * 账户页：身份信息、同步与备份、扫码设备、库存提醒、数据导出、关于、
- * 设置入口，以及申请单/标签打印/用户管理/AI 配置/服务器等工作台入口。
+ * 设置入口，以及申请单/导出记录/用户管理/AI 配置/服务器等工作台入口。
  */
 public class AccountFragment extends BaseFragment {
 
@@ -112,7 +112,7 @@ public class AccountFragment extends BaseFragment {
     private void setupClicks() {
         binding.rowSync.setOnClickListener(view -> showSyncDialog());
         binding.rowScanDevice.setOnClickListener(view ->
-                startActivity(new Intent(requireContext(), ScanActivity.class)));
+                startActivity(ScanActivity.stockInIntent(requireContext())));
         binding.rowReminder.setOnClickListener(view -> openLowStock());
         binding.rowExport.setOnClickListener(view -> showExportDialog());
         binding.rowAbout.setOnClickListener(view -> showAboutDialog());

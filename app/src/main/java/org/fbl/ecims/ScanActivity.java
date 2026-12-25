@@ -1,6 +1,7 @@
 package org.fbl.ecims;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -14,6 +15,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.gson.Gson;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.ResultPoint;
 import com.journeyapps.barcodescanner.BarcodeCallback;
@@ -34,12 +36,24 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * 扫码入库页：深色取景框 + 结果卡。
- * 扫到元件 UID → 查询详情 → 显示「入库 +1」；非 UID 内容可转到元件表按关键字搜索。
+ * 扫码页：深色取景框 + 结果卡。
+ *
+ * <p>两种模式：</p>
+ * <ul>
+ *   <li>{@link #MODE_OPEN}：首页搜索框左侧扫码，扫到 UID 后把元件返回给首页并直接打开详情；</li>
+ *   <li>{@link #MODE_STOCK_IN}：账户页「扫码设备」进入，扫到 UID 后显示结果卡并提供「入库 +1」。</li>
+ * </ul>
+ * 非 UID 内容仍可转到元件表按关键字搜索。
  */
 public class ScanActivity extends BaseActivity {
 
     public static final String EXTRA_CHANGED = "extra_changed";
+    public static final String EXTRA_MODE = "extra_mode";
+    public static final String EXTRA_COMPONENT_JSON = "extra_component_json";
+    public static final String MODE_STOCK_IN = "stock_in";
+    public static final String MODE_OPEN = "open";
+
+    private static final Gson GSON = new Gson();
 
     private ActivityScanBinding binding;
     private boolean resumed;
@@ -50,9 +64,18 @@ public class ScanActivity extends BaseActivity {
     private boolean busy;
     private boolean adding;
     private boolean changed;
+    private String mode = MODE_STOCK_IN;
     private Component component;
     private String scannedText;
     private String scannedUid;
+
+    public static Intent stockInIntent(Context context) {
+        return new Intent(context, ScanActivity.class).putExtra(EXTRA_MODE, MODE_STOCK_IN);
+    }
+
+    public static Intent openIntent(Context context) {
+        return new Intent(context, ScanActivity.class).putExtra(EXTRA_MODE, MODE_OPEN);
+    }
 
     private final ActivityResultLauncher<String> cameraPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -75,6 +98,14 @@ public class ScanActivity extends BaseActivity {
         enableEdgeToEdge();
         setContentView(binding.getRoot());
         applyInsets(binding.getRoot(), false);
+
+        mode = getIntent().getStringExtra(EXTRA_MODE);
+        if (!MODE_OPEN.equals(mode)) {
+            mode = MODE_STOCK_IN;
+        }
+        if (MODE_OPEN.equals(mode)) {
+            binding.tvScanTitle.setText(R.string.scan_title_open);
+        }
 
         binding.btnCancel.setOnClickListener(view -> finish());
         binding.btnRescan.setOnClickListener(view -> rescan());
@@ -214,6 +245,12 @@ public class ScanActivity extends BaseActivity {
                 }
                 if (value == null) {
                     showNotFound(scannedUid);
+                } else if (MODE_OPEN.equals(mode)) {
+                    // 首页扫码只需要“打开元件”，由首页启动详情以保持统一的回写逻辑
+                    Intent data = new Intent();
+                    data.putExtra(EXTRA_COMPONENT_JSON, GSON.toJson(value));
+                    setResult(RESULT_OK, data);
+                    finish();
                 } else {
                     component = value;
                     showRecognized(value);

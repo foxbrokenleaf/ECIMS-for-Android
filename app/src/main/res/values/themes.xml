@@ -87,6 +87,24 @@
         <item name="colorOnTertiary">@color/on_accent_brown</item>
     </style>
 
+    <style name="Theme.ECIMS.AccentNeonPurple" parent="Base.Theme.ECIMS">
+        <item name="accentColor">@color/accent_neon_purple</item>
+        <item name="onAccentColor">@color/on_accent_neon_purple</item>
+        <item name="colorSecondary">@color/accent_neon_purple</item>
+        <item name="colorOnSecondary">@color/on_accent_neon_purple</item>
+        <item name="colorTertiary">@color/accent_neon_purple</item>
+        <item name="colorOnTertiary">@color/on_accent_neon_purple</item>
+    </style>
+
+    <style name="Theme.ECIMS.AccentNeonPink" parent="Base.Theme.ECIMS">
+        <item name="accentColor">@color/accent_neon_pink</item>
+        <item name="onAccentColor">@color/on_accent_neon_pink</item>
+        <item name="colorSecondary">@color/accent_neon_pink</item>
+        <item name="colorOnSecondary">@color/on_accent_neon_pink</item>
+        <item name="colorTertiary">@color/accent_neon_pink</item>
+        <item name="colorOnTertiary">@color/on_accent_neon_pink</item>
+    </style>
+
     <!-- 深色对话框直接沿用卡片色 -->
     <style name="ThemeOverlay.ECIMS.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="colorSurface">@color/ecims_card</item>

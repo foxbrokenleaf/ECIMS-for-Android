@@ -1,12 +1,17 @@
 package org.fbl.ecims.ui;
 
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.LinearInterpolator;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -43,9 +48,13 @@ public class DataFragment extends BaseFragment {
     private static final int CHART_LIMIT = 7;
     private static final int HEALTH_LIMIT = 5;
 
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
     private FragmentDataBinding binding;
     private boolean loading;
     private boolean loadedOnce;
+    private int loadToken;
+    private ObjectAnimator refreshAnimator;
 
     @Nullable
     @Override
@@ -60,11 +69,25 @@ public class DataFragment extends BaseFragment {
         super.onViewCreated(view, savedInstanceState);
         binding.btnRefresh.setOnClickListener(v -> load());
         binding.btnRetry.setOnClickListener(v -> load());
-        load();
+        if (loading) {
+            binding.tvDataStatus.setVisibility(View.VISIBLE);
+            binding.tvDataStatus.setText(R.string.data_loading);
+            binding.btnRefresh.setEnabled(false);
+            binding.btnRefresh.setAlpha(0.5f);
+            binding.btnRefresh.setContentDescription(getString(R.string.data_refreshing_desc));
+            startRefreshAnimation();
+        } else {
+            load();
+        }
     }
 
     @Override
     public void onDestroyView() {
+        if (refreshAnimator != null) {
+            refreshAnimator.cancel();
+            refreshAnimator = null;
+        }
+        mainHandler.removeCallbacksAndMessages(null);
         binding = null;
         super.onDestroyView();
     }
@@ -81,25 +104,36 @@ public class DataFragment extends BaseFragment {
             return;
         }
         loading = true;
+        final int token = ++loadToken;
         if (!loadedOnce) {
             binding.scrollView.setVisibility(View.GONE);
             binding.emptyView.setVisibility(View.GONE);
         }
-        binding.progressBar.setVisibility(View.VISIBLE);
+        // 首次加载显示居中转圈；刷新时保留已有数据，只让顶部刷新图标旋转并显示进度
+        binding.progressBar.setVisibility(loadedOnce ? View.GONE : View.VISIBLE);
+        binding.tvDataStatus.setVisibility(View.VISIBLE);
+        binding.tvDataStatus.setText(R.string.data_loading);
         binding.btnRefresh.setEnabled(false);
         binding.btnRefresh.setAlpha(0.5f);
+        binding.btnRefresh.setContentDescription(getString(R.string.data_refreshing_desc));
+        startRefreshAnimation();
 
         final ApiClient client = api();
-        Tasks.run(() -> collect(client), new Tasks.Callback<DataResult>() {
+        Tasks.run(() -> collect(client, (loaded, total) -> mainHandler.post(() -> {
+            if (binding == null || !isAlive() || token != loadToken) {
+                return;
+            }
+            binding.tvDataStatus.setText(total > 0
+                    ? getString(R.string.data_loading_progress_format, loaded, total)
+                    : getString(R.string.data_loading));
+        })), new Tasks.Callback<DataResult>() {
             @Override
             public void onSuccess(DataResult result) {
                 loading = false;
                 if (binding == null) {
                     return;
                 }
-                binding.progressBar.setVisibility(View.GONE);
-                binding.btnRefresh.setEnabled(true);
-                binding.btnRefresh.setAlpha(1f);
+                finishLoadingUi();
                 if (!isAlive() || result == null) {
                     return;
                 }
@@ -116,9 +150,7 @@ public class DataFragment extends BaseFragment {
                 if (binding == null) {
                     return;
                 }
-                binding.progressBar.setVisibility(View.GONE);
-                binding.btnRefresh.setEnabled(true);
-                binding.btnRefresh.setAlpha(1f);
+                finishLoadingUi();
                 if (!isAlive()) {
                     return;
                 }
@@ -137,7 +169,7 @@ public class DataFragment extends BaseFragment {
         });
     }
 
-    private DataResult collect(ApiClient client) throws ApiException {
+    private DataResult collect(ApiClient client, LoadProgress progress) throws ApiException {
         List<Component> all = new ArrayList<>();
         ComponentQuery query = new ComponentQuery();
         query.pageSize = ApiClient.MAX_PAGE_SIZE;
@@ -147,6 +179,10 @@ public class DataFragment extends BaseFragment {
         if (first != null) {
             if (first.results != null) {
                 all.addAll(first.results);
+            }
+            int total = Math.max(first.count, all.size());
+            if (progress != null) {
+                progress.onProgress(all.size(), total);
             }
             int pages = Math.max(first.pages, 1);
             if (pages > MAX_PAGES) {
@@ -158,6 +194,9 @@ public class DataFragment extends BaseFragment {
                 Page<Component> next = client.components(query);
                 if (next != null && next.results != null) {
                     all.addAll(next.results);
+                }
+                if (progress != null) {
+                    progress.onProgress(all.size(), total);
                 }
             }
         }
@@ -207,6 +246,35 @@ public class DataFragment extends BaseFragment {
         String root = slash > 0 ? value.substring(0, slash) : value;
         root = root.trim();
         return root.isEmpty() ? getString(R.string.data_uncategorized) : root;
+    }
+
+    private void startRefreshAnimation() {
+        if (binding == null) {
+            return;
+        }
+        binding.btnRefresh.setRotation(0f);
+        if (refreshAnimator == null) {
+            refreshAnimator = ObjectAnimator.ofFloat(binding.btnRefresh, "rotation", 0f, 360f);
+            refreshAnimator.setDuration(900L);
+            refreshAnimator.setRepeatCount(ValueAnimator.INFINITE);
+            refreshAnimator.setInterpolator(new LinearInterpolator());
+        }
+        refreshAnimator.start();
+    }
+
+    private void finishLoadingUi() {
+        if (binding == null) {
+            return;
+        }
+        if (refreshAnimator != null) {
+            refreshAnimator.cancel();
+        }
+        binding.btnRefresh.setRotation(0f);
+        binding.btnRefresh.setEnabled(true);
+        binding.btnRefresh.setAlpha(1f);
+        binding.btnRefresh.setContentDescription(getString(R.string.data_refresh_desc));
+        binding.tvDataStatus.setVisibility(View.GONE);
+        binding.progressBar.setVisibility(View.GONE);
     }
 
     private void render(DataResult result) {
@@ -304,6 +372,10 @@ public class DataFragment extends BaseFragment {
     private int dp(int value) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
                 getResources().getDisplayMetrics()));
+    }
+
+    private interface LoadProgress {
+        void onProgress(int loaded, int total);
     }
 
     private static final class Group {

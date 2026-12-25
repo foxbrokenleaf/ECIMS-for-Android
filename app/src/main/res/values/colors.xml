@@ -43,6 +43,10 @@
     <color name="on_accent_green">#FFFFFFFF</color>
     <color name="accent_brown">#FF8A5A2B</color>
     <color name="on_accent_brown">#FFFFFFFF</color>
+    <color name="accent_neon_purple">#FF9333EA</color>
+    <color name="on_accent_neon_purple">#FFFFFFFF</color>
+    <color name="accent_neon_pink">#FFD81B60</color>
+    <color name="on_accent_neon_pink">#FFFFFFFF</color>
 
     <!-- 兼容旧命名：辅助状态色 -->
     <color name="brand_primary">@color/ecims_accent</color>
@@ -66,4 +70,6 @@
     <color name="dot_ink">#FF2B241D</color>
     <color name="dot_green">#FF3F6B45</color>
     <color name="dot_brown">#FF8A5A2B</color>
+    <color name="dot_neon_purple">#FF9333EA</color>
+    <color name="dot_neon_pink">#FFD81B60</color>
 </resources>

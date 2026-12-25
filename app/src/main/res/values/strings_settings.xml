@@ -12,6 +12,8 @@
     <string name="settings_accent_ink">墨黑</string>
     <string name="settings_accent_green">墨绿</string>
     <string name="settings_accent_brown">棕</string>
+    <string name="settings_accent_neon_purple">霓虹紫</string>
+    <string name="settings_accent_neon_pink">霓虹粉</string>
     <string name="settings_accent_option_format">强调色：%1$s</string>
     <string name="settings_font">字体大小</string>
     <string name="settings_font_small">小</string>
