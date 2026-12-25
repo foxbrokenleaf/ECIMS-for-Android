@@ -114,8 +114,16 @@ public class StockMovementDialog extends DialogFragment {
     }
 
     private void updateHint() {
-        boolean adjust = StockMovement.TYPE_ADJUST.equals(selectedType());
+        String type = selectedType();
+        boolean adjust = StockMovement.TYPE_ADJUST.equals(type);
         binding.tvHint.setText(adjust ? R.string.movement_hint_adjust : R.string.movement_hint_positive);
+        String prefix = null;
+        if (StockMovement.TYPE_OUT.equals(type)) {
+            prefix = "-";
+        } else if (StockMovement.TYPE_IN.equals(type) || StockMovement.TYPE_RETURN.equals(type)) {
+            prefix = "+";
+        }
+        binding.tilQuantity.setPrefixText(prefix);
     }
 
     private void submit() {

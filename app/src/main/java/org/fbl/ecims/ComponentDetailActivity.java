@@ -15,6 +15,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
@@ -25,6 +26,7 @@ import com.google.gson.JsonSyntaxException;
 
 import org.fbl.ecims.api.ApiException;
 import org.fbl.ecims.databinding.ActivityDetailBinding;
+import org.fbl.ecims.databinding.DialogQuickQuantityBinding;
 import org.fbl.ecims.databinding.ItemMetaRowBinding;
 import org.fbl.ecims.model.Component;
 import org.fbl.ecims.model.LabelTemplate;
@@ -59,6 +61,7 @@ public class ComponentDetailActivity extends BaseActivity
     private static final String EXTRA_COMPONENT_ID = "extra_component_id";
     private static final String STATE_QUICK_IN = "state_quick_in";
     private static final String STATE_QUICK_OUT = "state_quick_out";
+    private static final int QUICK_CUSTOM_ID = -1;
     private static final int RECORD_PAGE_SIZE = 20;
     private static final int IMAGE_MAX_SIDE = 1600;
 
@@ -643,7 +646,7 @@ public class ComponentDetailActivity extends BaseActivity
     // ------------------------------------------------------------------ 出入库
 
     private static int validQuickQuantity(int value, int fallback) {
-        return value == 1 || value == 10 || value == 50 || value == 100 ? value : fallback;
+        return value > 0 ? value : fallback;
     }
 
     private void updateQuickLabels() {
@@ -670,13 +673,28 @@ public class ComponentDetailActivity extends BaseActivity
                     : R.string.detail_quick_out_format;
             menu.add(Menu.NONE, quantity, index, getString(labelRes, quantity));
         }
+        menu.add(Menu.NONE, QUICK_CUSTOM_ID, quantities.length,
+                R.string.detail_quick_custom);
         menu.setGroupCheckable(Menu.NONE, true, true);
-        MenuItem selected = menu.findItem(current);
+        MenuItem selected = null;
+        for (int quantity : quantities) {
+            if (quantity == current) {
+                selected = menu.findItem(quantity);
+                break;
+            }
+        }
+        if (selected == null) {
+            selected = menu.findItem(QUICK_CUSTOM_ID);
+        }
         if (selected != null) {
             selected.setChecked(true);
         }
         popup.setOnMenuItemClickListener(item -> {
             int quantity = item.getItemId();
+            if (quantity == QUICK_CUSTOM_ID) {
+                showCustomQuantityDialog(incoming);
+                return true;
+            }
             if (quantity != 1 && quantity != 10 && quantity != 50 && quantity != 100) {
                 return false;
             }
@@ -689,6 +707,57 @@ public class ComponentDetailActivity extends BaseActivity
             return true;
         });
         popup.show();
+    }
+
+    /** 选择「自定义数量…」后输入任意正整数 n，按钮显示为 入库 +n / 出库 -n。 */
+    private void showCustomQuantityDialog(final boolean incoming) {
+        if (binding == null) {
+            return;
+        }
+        final DialogQuickQuantityBinding dialogBinding =
+                DialogQuickQuantityBinding.inflate(getLayoutInflater());
+        if (component != null) {
+            dialogBinding.tilQuickQuantity.setSuffixText(component.unitOrEmpty());
+        }
+        dialogBinding.etQuickQuantity.setText(String.valueOf(
+                incoming ? quickInQuantity : quickOutQuantity));
+        dialogBinding.etQuickQuantity.setSelection(
+                dialogBinding.etQuickQuantity.getText() == null
+                        ? 0 : dialogBinding.etQuickQuantity.getText().length());
+
+        final AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle(incoming
+                        ? R.string.detail_quick_custom_in
+                        : R.string.detail_quick_custom_out)
+                .setView(dialogBinding.getRoot())
+                .setPositiveButton(R.string.action_ok, null)
+                .setNegativeButton(R.string.action_cancel, null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(view -> {
+                    String raw = dialogBinding.etQuickQuantity.getText() == null
+                            ? "" : dialogBinding.etQuickQuantity.getText().toString().trim();
+                    int quantity;
+                    try {
+                        quantity = Integer.parseInt(raw);
+                    } catch (NumberFormatException error) {
+                        quantity = 0;
+                    }
+                    if (quantity <= 0) {
+                        dialogBinding.tilQuickQuantity.setError(
+                                getString(R.string.detail_quick_invalid));
+                        return;
+                    }
+                    dialogBinding.tilQuickQuantity.setError(null);
+                    if (incoming) {
+                        quickInQuantity = quantity;
+                    } else {
+                        quickOutQuantity = quantity;
+                    }
+                    updateQuickLabels();
+                    dialog.dismiss();
+                }));
+        dialog.show();
     }
 
     private void openMovement(String type) {
@@ -720,6 +789,14 @@ public class ComponentDetailActivity extends BaseActivity
                 if (result != null && result.component != null) {
                     component = result.component;
                 }
+                if (movement.quantity != null && movement.quantity > 0) {
+                    if (StockMovement.TYPE_IN.equals(movement.recordType)) {
+                        quickInQuantity = movement.quantity;
+                    } else if (StockMovement.TYPE_OUT.equals(movement.recordType)) {
+                        quickOutQuantity = movement.quantity;
+                    }
+                }
+                updateQuickLabels();
                 render();
                 loadRecords(true);
                 callback.onSuccess(result);

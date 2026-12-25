@@ -162,6 +162,11 @@
     <string name="detail_in_100">入库 +100</string>
     <string name="detail_quick_in_format">入库 +%1$d</string>
     <string name="detail_quick_out_format">出库 -%1$d</string>
+    <string name="detail_quick_custom">自定义数量…</string>
+    <string name="detail_quick_custom_in">自定义入库数量</string>
+    <string name="detail_quick_custom_out">自定义出库数量</string>
+    <string name="detail_quick_custom_hint">确认后按钮显示为入库 +n / 出库 -n，点击左侧按钮时会预填该数量。</string>
+    <string name="detail_quick_invalid">请输入大于 0 的整数</string>
     <string name="detail_quick_in_desc">选择入库数量</string>
     <string name="detail_quick_out_desc">选择出库数量</string>
     <string name="detail_image_desc">元件图片</string>
